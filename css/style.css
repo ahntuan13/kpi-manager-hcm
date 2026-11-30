@@ -1158,3 +1158,17 @@ table.itpt col.i-c{width:100px}
 table.itpt .gcode{text-align:left}
 table.itpt td.gman{background:#fff8dc}
 table.itpt td.gman .gin{font-weight:600}
+/* Phân việc trong nhóm làm chung */
+.pf.gprog{background:#fef3c7;color:#8a5a0b;font-weight:700}.pf.gprog.all{background:#dcfce7;color:#11804f}
+.pf.gjob{background:#f1f5f9;color:#334155;white-space:normal}
+table.parts{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line,#e3e6ea);border-radius:10px;overflow:hidden;font-size:14px;margin:2px 0 4px}
+table.parts th{background:var(--bg2,#f3f5f7);text-align:left;padding:8px 10px;font-weight:600;font-size:13px;color:var(--muted,#555)}
+table.parts td{padding:6px 10px;border-top:1px solid var(--line,#eceff2);vertical-align:middle}
+table.parts .c{text-align:center}table.parts input.in{padding:6px 8px;height:auto;min-height:0}
+table.parts input[type=checkbox]{width:18px;height:18px;accent-color:#2e7d6b;cursor:pointer}
+table.parts tr.me td{background:#fffbea}table.parts tr.done td.pj{text-decoration:line-through;color:var(--muted,#888)}
+table.parts tr.done td.pj input{text-decoration:line-through}
+table.parts .ok{color:#11804f;font-weight:600;white-space:nowrap}
+.pbar{display:flex;align-items:center;gap:10px;margin:2px 0 8px;font-size:13px}
+.pbar i{flex:1;height:8px;background:#e8ecef;border-radius:5px;overflow:hidden}.pbar i b{display:block;height:100%;background:#2e7d6b;transition:width .3s}
+@media (max-width:640px){table.parts th:nth-child(4),table.parts td:nth-child(4){width:auto}}

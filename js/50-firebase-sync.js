@@ -145,7 +145,7 @@ function cloudPush(){
   SYNC.forEach(col=>{
     if(col==='employees'&&session.role!=='admin')return;   /* danh sách nhân viên: chỉ Admin ghi */
     const cur={};db[col].forEach(r=>{cur[r.id]=canon(r)});const old=remote[col];
-    for(const id in cur)if(old[id]!==cur[id])ops.push({col,id,data:JSON.parse(cur[id]),base:col==='ppe'&&old[id]?JSON.parse(old[id]):null});
+    for(const id in cur)if(old[id]!==cur[id])ops.push({col,id,data:JSON.parse(cur[id]),base:(col==='ppe'||col==='groups')&&old[id]?JSON.parse(old[id]):null});
     if(session.role==='admin'||col==='ppe')for(const id in old)if(!(id in cur))ops.push({col,id,del:true});   /* xoá: chỉ Admin (PPE: mọi người dùng) */
     remote[col]=cur;
   });
@@ -175,7 +175,7 @@ function merge3(base,mine,srv){
   return out}
 async function commitOps(ops){
   /* PPE / ESG dùng chung nhiều người: ghi bằng transaction + gộp 3 chiều để không đè số người khác vừa nhập */
-  const shared=ops.filter(o=>o.col==='ppe'&&!o.del&&o.base);ops=ops.filter(o=>!shared.includes(o));
+  const shared=ops.filter(o=>(o.col==='ppe'||o.col==='groups')&&!o.del&&o.base);   /* groups: nhiều người cùng tích phần việc của mình */ops=ops.filter(o=>!shared.includes(o));
   for(const o of shared){const ref=fbStore.collection(o.col).doc(o.id);
     await fbStore.runTransaction(async tx=>{const s=await tx.get(ref);const srv=s.exists?s.data():null;
       const data=srv?merge3(o.base,o.data,{...srv,id:o.id}):o.data;tx.set(ref,JSON.parse(canon(data)))})}

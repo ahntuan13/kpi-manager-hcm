@@ -346,14 +346,22 @@ const nameOf=id=>{const e=empOf(id)||DIR.find(x=>x.id===id);return e?e.name:''};
 const grpOf=id=>id?(db.groups||[]).find(g=>g.id===id)||null:null;
 const grpOfT=t=>t&&t.gid?grpOf(t.gid):null;
 const gName=(g,id)=>(g.names&&g.names[id])||nameOf(id)||'?';
+/* Phân việc trong nhóm (g.parts = {empId:{job, done}}): quản lý ghi phần việc của từng người; mỗi người tự tích Đã xong + ngày hoàn thành phần của mình.
+   Có phân việc thì ngày hoàn thành của mỗi bản việc = ngày xong phần của người đó; việc chung xong khi mọi người đều xong (ngày = ngày muộn nhất). */
+const grpSplit=g=>!!(g&&g.parts&&Object.values(g.parts).some(x=>x&&String(x.job||'').trim()));
+const grpPart=(g,id)=>(g&&g.parts&&g.parts[id])||{job:'',done:null};
+const grpDone=(g,id)=>grpSplit(g)?grpPart(g,id).done||null:g.submitted||null;
+const grpProg=g=>{const n=g.members.length,d=g.members.filter(x=>grpPart(g,x).done).length;return{n,d}};
+function grpPartsSync(g){if(!grpSplit(g))return;const ds=g.members.map(x=>grpPart(g,x).done);g.submitted=ds.length&&ds.every(Boolean)?ds.sort().pop():null;g.doneBy=null}
 function newGroup(o){
   const g={id:uid('g'),title:o.title,deadline:o.deadline||null,submitted:o.submitted||null,doneBy:null,members:[...o.members],invited:[],declined:[],names:{},invitedBy:{},
     year:+o.y,mm:o.mm,by:o.by||'',byName:session?.name||'',createdAt:todayStr()};
+  if(o.parts)g.parts=o.parts;
   g.members.forEach(x=>g.names[x]=nameOf(x));(db.groups||(db.groups=[])).push(g);return g;
 }
 /* Bản việc của một thành viên mới trong bảng KPI của họ (tháng gốc của nhóm) */
 function grpCopy(g,eid,src){
-  const sh=sheetOf(eid,g.year,true),t={id:uid('t'),gid:g.id,title:g.title,weight:src&&wOk(+src.weight)?+src.weight:1,deadline:g.deadline||null,submitted:g.submitted||null,approval:'',note:''};
+  const sh=sheetOf(eid,g.year,true),t={id:uid('t'),gid:g.id,title:g.title,weight:src&&wOk(+src.weight)?+src.weight:1,deadline:g.deadline||null,submitted:grpDone(g,eid),approval:'',note:''};
   if(src&&byMgr(src)){t.by='manager';t.byName=src.byName||'';t.byAt=src.byAt||todayStr()}else if(g.by==='manager'){t.by='manager';t.byName=g.byName||'';t.byAt=g.createdAt||todayStr()}
   if(src&&tagsOf(src).length)t.tags=tagsOf(src);
   if(src&&src.kpi&&kpiHas(kpiOf(eid,g.year),src.kpi))t.kpi=src.kpi;   /* cùng nội dung chỉ tiêu → cùng id trong danh mục của người kia */
@@ -365,7 +373,7 @@ function hydrateGroups(){
   const G=new Map(db.groups.map(g=>[g.id,g]));
   db.sheets.forEach(s=>MM.forEach(mm=>((s.months[mm]&&s.months[mm].tasks)||[]).forEach(t=>{
     const g=t.gid&&!t.movedTo&&G.get(t.gid);if(!g)return;
-    if(g.title)t.title=g.title;t.submitted=g.submitted||null;if(!t.carriedFrom)t.deadline=g.deadline||null;
+    if(g.title)t.title=g.title;t.submitted=grpDone(g,s.empId);if(!t.carriedFrom)t.deadline=g.deadline||null;
   })));
 }
 /* Nhóm bị khoá (nhân viên không đổi ngày hoàn thành / nội dung) khi quản lý đã Duyệt bản việc của bất kỳ ai trong nhóm. Chỉ quản lý tính được (thấy mọi bảng). */

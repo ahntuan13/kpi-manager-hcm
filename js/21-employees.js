@@ -133,8 +133,10 @@ const tagBd=t=>`${byMgr(t)?`<span class="pf mgr" title="Việc do quản lý gia
 const tagText=t=>{const g=grpOfT(t);return [byMgr(t)?'By Manager':'',...tagsOf(t).map(k=>TAGS[k].replace(/^\S+\s/,'')),g?'Làm chung: '+g.members.map(x=>gName(g,x)).join(', '):''].filter(Boolean).join(', ')};
 /* Nhãn việc làm chung: những người cùng làm, người đang được mời / đã từ chối */
 function grpBd(t,eid){const g=grpOfT(t);if(!g)return'';const o=g.members.filter(x=>x!==eid).map(x=>gName(g,x)),inv=(g.invited||[]).map(x=>gName(g,x)),dec=(g.declined||[]).filter(x=>!g.members.includes(x)).map(x=>gName(g,x));
-  if(!o.length&&!inv.length&&!dec.length)return'';
-  return `<span class="pf grp" title="Việc làm chung: Ngày hoàn thành áp dụng cho cả nhóm${g.locked?' · đã được quản lý duyệt':''}">👥 ${o.length?'Làm chung: '+esc(o.join(', ')):'Làm chung'}${inv.length?` · chờ nhận: ${esc(inv.join(', '))}`:''}${dec.length?` · từ chối: ${esc(dec.join(', '))}`:''}</span>`}
+  const sp=grpSplit(g),pr=sp?grpProg(g):null,job=sp?String(grpPart(g,eid).job||'').trim():'';
+  const pb=sp?`<span class="pf gprog${pr.d===pr.n?' all':''}" title="Phân việc trong nhóm: ${pr.d}/${pr.n} người đã xong phần của mình">👥 ${pr.d}/${pr.n} xong</span>${job?`<span class="pf gjob" title="Phần việc của người này">Phần việc: ${esc(job)}</span>`:''}`:'';
+  if(!o.length&&!inv.length&&!dec.length)return pb;
+  return pb+`<span class="pf grp" title="Việc làm chung: ${sp?'mỗi người tích xong phần việc của mình':'Ngày hoàn thành áp dụng cho cả nhóm'}${g.locked?' · đã được quản lý duyệt':''}">👥 ${o.length?'Làm chung: '+esc(o.join(', ')):'Làm chung'}${inv.length?` · chờ nhận: ${esc(inv.join(', '))}`:''}${dec.length?` · từ chối: ${esc(dec.join(', '))}`:''}</span>`}
 /* biểu tượng danh mục chỉ tiêu: 3 vạch, vạch cuối thụt vào như chỉ tiêu con (SVG nét theo màu chữ; phần giao diện mới không dùng emoji) */
 const KPI_ICO='<svg class="kico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M2.5 3.5h.5M6 3.5h7.5M2.5 8h.5M6 8h7.5M5 12.5h.5M8.5 12.5h5"/></svg>';
 /* Mục Work B: tiêu đề dòng nhóm / chỉ tiêu = nhãn gọn + phần còn lại của ô Excel; rê chuột xem Quy ước đánh giá */
@@ -199,7 +201,7 @@ function monthTable(e,y,mm,st,opt={}){
     {h:'Giao bởi / Tag / Làm chung',xonly:1,x:r=>tagText(r.t)},
     bm||ek?null:{h:'Trọng số',c:'num',f:r=>fmtK(r.sc.w),x:r=>r.sc.w,hf:kpiW,hx:h=>h.wUsed??''},
     {h:'Deadline',f:r=>`<span style="white-space:nowrap">${fmtDM(r.t.deadline,y)}</span>${r.t.carriedFrom&&r.t.carriedFrom.deadline&&r.t.carriedFrom.deadline!==r.t.deadline?`<small>gốc ${fmtDM(r.t.carriedFrom.deadline,y)}</small>`:''}`,x:r=>fmtDate(r.t.deadline)},
-    {h:'Ngày hoàn thành',f:r=>{const g=grpOfT(r.t);return `<span style="white-space:nowrap">${fmtDM(r.t.submitted,y)}</span>${g&&r.t.submitted&&g.doneBy&&g.doneBy.empId!==e.id?`<small title="Việc làm chung: ngày hoàn thành do ${esc(g.doneBy.name)} ghi">ghi bởi ${esc(String(g.doneBy.name).split(' ').pop())}</small>`:''}`},x:r=>fmtDate(r.t.submitted)},
+    {h:'Ngày hoàn thành',f:r=>{const g=grpOfT(r.t);return `<span style="white-space:nowrap">${fmtDM(r.t.submitted,y)}</span>${g&&!grpSplit(g)&&r.t.submitted&&g.doneBy&&g.doneBy.empId!==e.id?`<small title="Việc làm chung: ngày hoàn thành do ${esc(g.doneBy.name)} ghi">ghi bởi ${esc(String(g.doneBy.name).split(' ').pop())}</small>`:''}`},x:r=>fmtDate(r.t.submitted)},
     {h:'Số ngày trễ',xonly:1,x:r=>r.sc.late??''},
     {h:'Trạng thái',c:'stc',f:r=>stBd(r.t,r.sc,y),x:r=>stText(r.t,r.sc,y)},
     ek?{h:'Tính điểm',c:'c',f:r=>r.sc.state==='moved'?'<span class="muted">–</span>':apSkip(r.sc.ap)?`<span class="pos">✔ Không trừ điểm</span><small>${AP[r.sc.ap][1]}</small>`:!r.t.submitted?'<span class="tag-warn">Chưa tính</span><small>chưa hoàn thành</small>':taskErr(r.sc,r.t)?`<b class="tag-bad">Tính · 1 lỗi</b><small>trễ ${r.sc.late} ngày</small>`:'<span class="pos">✔ Tính</span>',
@@ -515,7 +517,7 @@ function taskForm(empId,y,mm,id,opt={}){
   if(assign&&!can('manage'))return toast('Chỉ quản lý được giao việc.','error');
   const ap=apOf(t),mg=can('manage'),legacy=!!id&&!wOk(+t.weight),nx=nextOf(y,mm),nxL=mLbl(nx.mm,nx.year,y),mv=!!id&&canSheet(empId)&&canCarry(t,scoreTask(t));
   if(!assign&&!canTask(empId,id?t:null,sh&&sh.months[mm].lock))return toast(canSheet(empId)?'Quản lý đã chốt điểm tháng này, chỉ quản lý sửa được.':'Bạn không có quyền sửa việc này.','error');
-  const g=grpOfT(t),glock=!mg&&!!(g&&g.locked),lock=!mg&&byMgr(t)||glock,c=mcOf(t),tg=tagsOf(t);
+  const g=grpOfT(t),gsp=grpSplit(g),glock=!mg&&!!(g&&g.locked)&&!gsp,lock=!mg&&byMgr(t)||glock,c=mcOf(t),tg=tagsOf(t);
   const dself=!mg&&byMgr(t)&&(!t.deadline||!!t.dlSelf),dlock=glock||(!mg&&!!id&&!!t.deadline&&!dself);   /* việc quản lý giao: quản lý để trống deadline thì nhân viên tự nhập / sửa để theo dõi */
   /* Khung 2: việc By User chọn chỉ tiêu KPI theo danh mục; bắt buộc với việc mới và khi nhân viên lưu (quản lý sửa việc cũ thì không bắt buộc) */
   const kc=!assign&&!byMgr(t)&&isV2(`${y}-${mm}`)&&empId?kpiOf(empId,y):null,kreq=kpiRows(kc).length>0&&(!mg||!id);
@@ -526,10 +528,16 @@ function taskForm(empId,y,mm,id,opt={}){
   const mateBlk=assign?'':`<div class="f full"><span>Người làm chung <small class="muted">(gõ tên hoặc mã NV rồi chọn trong danh sách)</small></span>
       <div class="mates" id="kt-mates">${g?[...g.members.filter(x=>x!==empId).map(x=>`<span class="chip">👥 ${esc(gName(g,x))}</span>`),...(g.invited||[]).map(x=>`<span class="chip wait">${esc(gName(g,x))} · chờ nhận</span>`)].join(''):''}<span id="kt-mates-new"></span></div>
       <input class="in" list="dl-emps" id="kt-mate-in" placeholder="VD: Tuấn hoặc S21401" autocomplete="off" aria-label="Thêm người làm chung"><datalist id="dl-emps">${Object.keys(MATE_OPTS).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist><input type="hidden" name="mates" value="">
-      <small class="muted">${mg?'Quản lý thêm người là vào việc ngay.':'Người được thêm sẽ nhận lời mời và tự bấm Nhận.'} Ngày hoàn thành do một người ghi được áp dụng cho cả nhóm; trọng số và duyệt tính riêng từng người.</small></div>`;
+      <small class="muted">${mg?'Quản lý thêm người là vào việc ngay.':'Người được thêm sẽ nhận lời mời và tự bấm Nhận.'} ${gsp?'Mỗi người tích xong phần việc của mình':'Ngày hoàn thành do một người ghi được áp dụng cho cả nhóm'}; trọng số và duyệt tính riêng từng người.</small></div>`;
+  /* Phân việc trong nhóm: quản lý ghi phần việc từng người; ai xong thì tích Đã xong + ngày hoàn thành phần của mình */
+  const partsBlk=!g||(!gsp&&!mg)?'':`<div class="f full"><span>Phân việc trong nhóm ${gsp?'':'<small class="muted">(tuỳ chọn – ghi phần việc cho từng người thì mỗi người tự tích xong phần của mình; để trống = làm chung như hiện tại)</small>'}</span>
+      ${gsp?(()=>{const pr=grpProg(g);return `<div class="pbar"><b>${pr.d}/${pr.n} phần đã xong</b><i><b style="width:${pr.n?Math.round(pr.d/pr.n*100):0}%"></b></i>${g.deadline?`<span class="muted">deadline chung ${fmtDate(g.deadline)}</span>`:''}</div>`})():''}
+      <table class="parts"><thead><tr><th style="width:28%">Người làm</th><th>Phần việc</th>${gsp?'<th class="c" style="width:80px">Đã xong</th><th style="width:170px">Ngày hoàn thành</th>':''}</tr></thead><tbody>${g.members.map(x=>{const P=grpPart(g,x),ed=mg||x===empId,me=x===empId;
+        return `<tr class="${P.done?'done':''} ${me&&gsp?'me':''}"><td>👥 ${esc(gName(g,x))}${me&&!mg?' <small class="muted">(bạn)</small>':''}</td><td class="pj">${mg?`<input class="in" name="pj_${x}" value="${esc(P.job||'')}" placeholder="VD: Update giá" maxlength="200">`:esc(P.job||'–')}</td>${gsp?`<td class="c"><input type="checkbox" name="pc_${x}" data-pc="${x}" ${P.done?'checked':''} ${ed?'':'disabled'} aria-label="Đã xong – ${esc(gName(g,x))}"></td><td>${ed?`<input class="in" type="date" name="pd_${x}" data-pd="${x}" value="${esc(P.done||'')}" aria-label="Ngày hoàn thành – ${esc(gName(g,x))}">`:P.done?`<span class="ok">✓ ${fmtDate(P.done)}</span>`:'<span class="muted">–</span>'}</td>`:''}</tr>`}).join('')}</tbody></table>
+      <small class="muted">${gsp?(mg?'Quản lý sửa được tất cả các dòng. ':'Bạn chỉ tích được dòng của mình (tô vàng). ')+'Điểm giao việc do quản lý chấm ở Work C; nhân viên chỉ xác nhận đã xong + ngày hoàn thành.':'Người mới thêm vào nhóm sẽ có dòng ở đây sau khi lưu.'}</small></div>`;
   const empPick=assign?`<div class="f full"><span>Giao cho nhân viên <i style="color:var(--bad);font-style:normal">*</i> <small class="muted">(chọn nhiều người = việc làm chung)</small></span><input class="in" id="as-q" placeholder="Lọc theo tên hoặc mã NV" autocomplete="off" aria-label="Lọc nhân viên"><div class="empck" id="as-list">${sortedEmps().filter(x=>x.active!==false||x.id===empId).map(x=>`<label class="chk" data-k="${esc(norm(x.name+' '+x.code))}"><input type="checkbox" name="emp_${x.id}" value="${x.id}" ${x.id===empId?'checked':''}> ${esc(x.name)} <small class="muted">${esc(x.code)}${x.dept?' · '+esc(x.dept):''}</small></label>`).join('')}</div></div>`:'';
   modal(assign?'Giao việc cho nhân viên':id?'Sửa việc':`Thêm việc tháng ${mm}/${y}`,`<form id="mf" data-submit="kt-save" data-e="${empId||''}" data-y="${y}" data-mm="${mm}" data-id="${id||''}" data-assign="${assign?1:''}"><div class="fg ktg">
-    ${assign?`${empPick}${inp('ym','Tháng',`${y}-${mm}`,{type:'month',req:1,ph:'yyyy-mm'})}<p class="hint full">Việc được đánh dấu <b>By Manager</b>. Chọn nhiều người thì mỗi người có một bản việc riêng (tự chấm trọng số, duyệt riêng), Ngày hoàn thành do một người ghi áp dụng cho cả nhóm. Nhân viên không đổi được nội dung, deadline và không xoá được.</p>`:''}
+    ${assign?`${empPick}${inp('ym','Tháng',`${y}-${mm}`,{type:'month',req:1,ph:'yyyy-mm'})}<div class="f full" id="as-parts"></div><p class="hint full">Việc được đánh dấu <b>By Manager</b>. Chọn nhiều người thì mỗi người có một bản việc riêng (tự chấm trọng số, duyệt riêng), Ngày hoàn thành do một người ghi áp dụng cho cả nhóm. Nhân viên không đổi được nội dung, deadline và không xoá được.</p>`:''}
     ${id&&(byMgr(t)||tg.length||g)?`<div class="f full"><div>${tagBd(t)}${grpBd(t,empId)}${byMgr(t)&&t.byName?`<small class="muted"> giao bởi ${esc(t.byName)}${t.byAt?' · '+fmtDate(t.byAt):''}</small>`:''}</div></div>`:''}
     ${glock?'<p class="hint full">Việc làm chung này đã được quản lý Duyệt cho một người trong nhóm nên nội dung, deadline và Ngày hoàn thành không đổi được nữa.</p>':''}
     ${mg?`<div class="f full"><span>Tag ${assign?'cho việc giao':''} <small class="muted">(nhân viên sẽ thấy trên việc của mình)</small></span><div class="tgs" role="group" aria-label="Tag">${Object.entries(TAGS).map(([k,l])=>`<label class="tgck ${k}"><input type="checkbox" name="tag_${k}" ${tg.includes(k)?'checked':''}> ${l}</label>`).join('')}</div></div>`:''}
@@ -537,8 +545,8 @@ function taskForm(empId,y,mm,id,opt={}){
     ${kpiRows(kc).length?`<label class="f full"><span>Mục Work B${kreq?' <i style="color:var(--bad);font-style:normal">*</i>':''} <small class="muted">(việc thuộc mục nào trong khung Work B)</small></span>${kpiSel(kc,t.kpi,kreq?'required':'')}<small class="muted" id="kt-rule"></small></label>`:''}
     ${kpiRows(kc).length?`<input type="hidden" name="weight" value="${esc(wOk(+t.weight)?t.weight:(t.weight||1))}">`:bmV2?`<div class="f"><span>Điểm</span><div class="hint">Việc quản lý giao: không dùng trọng số; điểm giao việc do quản lý chấm ở Work C (tối đa ${kpi2().mgrMax}).</div><input type="hidden" name="weight" value="${esc(wOk(+t.weight)?t.weight:(t.weight||1))}"></div>`:inp('weight',`Trọng số – nhân viên tự chấm (${W_MIN}–${W_MAX})`,t.weight,{type:'number',step:legacy?'any':'1',req:1,attrs:legacy?'':`min="${W_MIN}" max="${W_MAX}" inputmode="numeric"`})}${mg?sel('approval','Quản lý duyệt',[['','Chờ duyệt'],[AP_VAL.ok,'Duyệt – tính điểm vào KPI'],[AP_VAL.recheck,'Re-check – không tính điểm']],AP_VAL[ap]):`<div class="f"><span>Quản lý duyệt</span><div>${apBd(ap)}</div></div>`}
     ${legacy?`<p class="hint full">Trọng số đang lưu là ${esc(t.weight)}, nằm ngoài thang ${W_MIN}–${W_MAX}. Có thể giữ nguyên; nếu sửa, hãy nhập số nguyên từ ${W_MIN} đến ${W_MAX}.</p>`:''}
-    ${inp('deadline',dlock?'Deadline <small class="muted">🔒 đã khoá, cần dời thì nhờ quản lý</small>':`Deadline${dself?' <small class="muted">(tự nhập để theo dõi việc được giao)</small>':!mg?' <small class="muted">(lưu xong sẽ khoá, không sửa được)</small>':''}`,t.deadline||'',{type:'date',attrs:dlock?'readonly aria-readonly="true"':''})}${inp('submitted',g?'Ngày hoàn thành <small class="muted">(áp dụng cho cả nhóm)</small>':'Ngày hoàn thành',t.submitted||'',{type:'date',attrs:glock?'readonly':''})}
-    ${mateBlk}
+    ${inp('deadline',dlock?'Deadline <small class="muted">🔒 đã khoá, cần dời thì nhờ quản lý</small>':`Deadline${dself?' <small class="muted">(tự nhập để theo dõi việc được giao)</small>':!mg?' <small class="muted">(lưu xong sẽ khoá, không sửa được)</small>':''}`,t.deadline||'',{type:'date',attrs:dlock?'readonly aria-readonly="true"':''})}${gsp?`<div class="f"><span>Ngày hoàn thành</span><div class="hint" id="kt-subv">${t.submitted?'✓ '+fmtDate(t.submitted):'Tích <b>Đã xong</b> ở bảng phân việc bên dưới'}</div><input type="hidden" name="submitted" value="${esc(t.submitted||'')}" data-own="${empId}"></div>`:inp('submitted',g?'Ngày hoàn thành <small class="muted">(áp dụng cho cả nhóm)</small>':'Ngày hoàn thành',t.submitted||'',{type:'date',attrs:glock?'readonly':''})}
+    ${partsBlk}${mateBlk}
     <div class="f full"><span>${kpiRows(kc).length?'Tình trạng':'Điểm (tự động tính)'}</span><div class="hint scp" id="kt-prev" aria-live="polite" ${kpiRows(kc).length?'data-err="1"':''}>–</div></div>
     ${txa('note','Ghi chú / Link bằng chứng <small class="muted">(nhân viên nhập)</small>',t.note||'',{full:1,rows:3})}
     ${evBlock(id?t:null,{edit:true,assign})}
@@ -555,9 +563,24 @@ document.addEventListener('input',e=>{
   if(e.target.id==='kt-mate-in'){const id=MATE_OPTS[e.target.value.trim()];if(!id)return;const h=$('#mf input[name=mates]'),ids=h.value?h.value.split(','):[];if(!ids.includes(id))ids.push(id);h.value=ids.join(',');e.target.value='';mateSync()}
   if(e.target.id==='as-q'){const q=norm(e.target.value);$$('#as-list label').forEach(l=>{l.hidden=!!q&&!l.dataset.k.includes(q)})}
 });
+/* bảng phân việc: tích Đã xong → điền hôm nay; nhập ngày → tự tích; dòng của chính người đang mở việc cập nhật Ngày hoàn thành */
+document.addEventListener('change',e=>{const el=e.target;if(!el.closest||!el.closest('table.parts'))return;const x=el.dataset.pc||el.dataset.pd;if(!x)return;
+  const c=$(`#mf [data-pc="${x}"]`),d=$(`#mf [data-pd="${x}"]`);if(!c||!d)return;
+  if(el===c){if(c.checked&&!d.value)d.value=todayStr();if(!c.checked)d.value=''}else c.checked=!!d.value;
+  c.closest('tr').classList.toggle('done',c.checked);
+  const h=$('#mf input[name=submitted][data-own]');if(h&&h.dataset.own===x){h.value=d.value;const v=$('#kt-subv');if(v)v.innerHTML=d.value?'✓ '+fmtDate(d.value):'Tích <b>Đã xong</b> ở bảng phân việc bên dưới'}ktPreview()});
+/* hộp Giao việc: chọn từ 2 người trở lên → hiện ô ghi phần việc cho từng người */
+function asParts(){const box=$('#as-parts');if(!box)return;const old={};$$('#as-parts input[name^=job_]').forEach(i=>old[i.name.slice(4)]=i.value);
+  const ids=$$('#as-list input[type=checkbox]:checked').map(i=>i.value);
+  box.innerHTML=ids.length<2?'':`<span>Phân việc cho từng người <small class="muted">(tuỳ chọn – để trống thì cả nhóm làm chung, một người ghi ngày hoàn thành cho cả nhóm)</small></span>
+    <table class="parts"><thead><tr><th style="width:34%">Người làm</th><th>Phần việc của người đó</th></tr></thead><tbody>${ids.map(x=>`<tr><td>👥 ${esc(nameOf(x))}</td><td><input class="in" name="job_${x}" value="${esc(old[x]||'')}" placeholder="VD: Update giá" maxlength="200"></td></tr>`).join('')}</tbody></table>
+    <small class="muted">Có ghi phần việc thì mỗi người tự tích <b>Đã xong</b> + ngày hoàn thành cho phần của mình; việc chung xong khi tất cả đã xong.</small>`}
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#as-list'))asParts()});
 ACT['mate-x']=el=>{const h=$('#mf input[name=mates]');if(!h)return;h.value=h.value.split(',').filter(x=>x&&x!==el.dataset.id).join(',');mateSync()};
 function ktRead(form){const d=fd(form),w=String(d.weight??'').trim().replace(',','.');return{title:(d.title||'').trim(),weight:w===''?NaN:Number(w),deadline:d.deadline||null,submitted:d.submitted||null,approval:d.approval||'',note:(d.note||'').trim(),
-  mc:(d.mc||'').trim(),tags:Object.keys(TAGS).filter(k=>d['tag_'+k]),emps:Object.keys(d).filter(k=>k.startsWith('emp_')).map(k=>d[k]),ym:d.ym,mates:(d.mates||'').split(',').filter(Boolean),kpi:d.kpi||''}}
+  mc:(d.mc||'').trim(),tags:Object.keys(TAGS).filter(k=>d['tag_'+k]),emps:Object.keys(d).filter(k=>k.startsWith('emp_')).map(k=>d[k]),ym:d.ym,mates:(d.mates||'').split(',').filter(Boolean),kpi:d.kpi||'',
+  jobs:Object.fromEntries(Object.keys(d).filter(k=>k.startsWith('job_')).map(k=>[k.slice(4),String(d[k]).trim()])),
+  parts:Object.fromEntries([...new Set(Object.keys(d).filter(k=>/^p[jd]_/.test(k)).map(k=>k.slice(3)))].map(x=>[x,{job:'pj_'+x in d?String(d['pj_'+x]).trim():undefined,done:'pd_'+x in d?(d['pc_'+x]?d['pd_'+x]||todayStr():null):undefined}]))}}
 function ktPreview(){const form=$('form[data-submit="kt-save"]'),el=$('#kt-prev');if(!form||!el)return;const d=ktRead(form),sc=scoreTask(d),mg=can('manage');
   if(el.dataset.err){   /* Work B: việc không chấm điểm riêng, chỉ báo có thành 1 lỗi của mục hay không */
     el.innerHTML=!d.deadline?'Nhập deadline.':!d.submitted?`<span class="tag-warn">Chưa có ngày hoàn thành → chưa tính điểm</span>${sc.state==='overdue'?` · <b class="tag-bad">đã quá hạn ${sc.overdue} ngày</b>`:''}`:sc.ap==='recheck'?'<b class="tag-bad">Đang Re-check → không tính điểm</b>':sc.late>0?`<b class="tag-bad">Hoàn thành trễ ${sc.late} ngày → tính điểm, 1 lỗi của mục</b>`:'<b class="pos">Đúng hạn → tính điểm, không lỗi</b>';
@@ -592,7 +615,7 @@ function ktSave(form){
   const dSelf=!mg&&byMgr(cur)&&(!cur.deadline||!!cur.dlSelf);   /* việc quản lý giao, quản lý để trống deadline: nhân viên tự nhập / sửa */
   if(!mg&&byMgr(cur)){d.title=cur.title;if(!dSelf)d.deadline=cur.deadline||null}
   if(!mg&&cur&&cur.deadline&&!dSelf)d.deadline=cur.deadline;   /* deadline đã khoá với nhân viên */
-  if(!mg&&g0&&g0.locked){d.title=g0.title||cur.title;d.submitted=g0.submitted||null;if(!cur.carriedFrom)d.deadline=g0.deadline||null}
+  if(!mg&&g0&&g0.locked&&!grpSplit(g0)){d.title=g0.title||cur.title;d.submitted=g0.submitted||null;if(!cur.carriedFrom)d.deadline=g0.deadline||null}
   if(!d.title)return fail('Nhập nội dung công việc.');
   /* Khung 2: chỉ tiêu KPI bắt buộc với việc mới và khi nhân viên lưu; để trống thì giữ nguyên chỉ tiêu đang gắn (không xoá id cũ) */
   const kc=!assign&&!byMgr(cur)&&isV2(`${y}-${mm}`)?kpiOf(e,y):null;
@@ -612,14 +635,20 @@ function ktSave(form){
         if(!((a0==='ok'||a0==='routine')&&cur&&(cur.submitted||null)===(d.submitted||null)))t.approval=''}};   /* nhân viên cập nhật lại việc Re-check → về Chờ duyệt, comment của quản lý mờ và gạch đi */
     if(assign){
       /* giao cho nhiều người: mỗi người một bản việc, cùng một nhóm làm chung */
-      const g=targets.length>1?newGroup({title:d.title,deadline:d.deadline,submitted:d.submitted,members:targets,y,mm,by:'manager'}):null;
+      const jobs=targets.some(x=>d.jobs[x])&&targets.length>1?Object.fromEntries(targets.map(x=>[x,{job:d.jobs[x]||'',done:null}])):null;if(jobs)d.submitted=null;   /* có phân việc: mỗi người tự tích xong */
+      const g=targets.length>1?newGroup({title:d.title,deadline:d.deadline,submitted:d.submitted,members:targets,y,mm,by:'manager',parts:jobs}):null;
       targets.forEach((x,i)=>{const sh=sheetOf(x,y,true),t={id:uid('t'),by:'manager',byName:session?.name||'',byAt:todayStr()};fill(t);if(g)t.gid=g.id;sh.months[mm].tasks.push(t);sh.updatedAt=todayStr();if(!i)tid=t.id});
     }else{
       const sh=sheetOf(e,y,true),list=sh.months[mm].tasks;let t=id?by(list,id):null;if(!t){t={id:uid('t')};list.push(t);tid=t.id}
       fill(t);if(dSelf){if(t.deadline)t.dlSelf=true;else delete t.dlSelf}else if(mg&&cur&&(cur.deadline||null)!==(d.deadline||null))delete t.dlSelf;   /* quản lý đặt lại deadline: khoá với nhân viên */
       let g=grpOfT(t);
       if(g){g.title=t.title;if(!t.carriedFrom)g.deadline=t.deadline||null;
-        if((g.submitted||null)!==(t.submitted||null)){g.submitted=t.submitted||null;g.doneBy=t.submitted?{empId:e,name:nameOf(e)||session?.name||'',at:todayStr()}:null}}
+        const wasSp=grpSplit(g);   /* nhóm cũ mới được chia việc: phần của mỗi người lấy ngày hoàn thành chung đang có */
+        Object.entries(d.parts).forEach(([x,v])=>{if(!g.members.includes(x))return;const P=g.parts||(g.parts={}),c={job:'',done:wasSp?null:g.submitted||null,...(P[x]||{})};
+          if(mg&&v.job!==undefined)c.job=v.job;if((mg||x===e)&&v.done!==undefined)c.done=v.done;P[x]=c});
+        if(g.parts&&!grpSplit(g))delete g.parts;
+        if(grpSplit(g))grpPartsSync(g);
+        else if((g.submitted||null)!==(t.submitted||null)){g.submitted=t.submitted||null;g.doneBy=t.submitted?{empId:e,name:nameOf(e)||session?.name||'',at:todayStr()}:null}}
       /* thêm người làm chung */
       const add=d.mates.filter(x=>x!==e&&!(g&&(g.members.includes(x)||(g.invited||[]).includes(x))));
       if(add.length){
