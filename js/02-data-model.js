@@ -120,7 +120,7 @@ const KRI_EF='IF(x=0,100%,IF(x=1,80%,IF(x=2,60%,0)))';
 /* Work B: việc chỉ được tính điểm khi đã có ngày hoàn thành và không bị Re-check; việc được tính mà hoàn thành trễ = 1 lỗi */
 const taskCnt=(t,sc)=>sc.state!=='moved'&&!!t.submitted&&!apSkip(sc.ap);
 const taskErr=(sc,t)=>sc.state!=='moved'&&!apSkip(sc.ap)&&(!t||!!t.submitted)&&sc.late!=null&&sc.late>0;
-const KPI2_DEF={rv:2,since:'2026-10',userStd:80,mgrMax:5,perTask:2,compMax:10,latePen:1,ncPen:1,lateAfter:'08:05',gaMax:0,mocMax:5,taskCap:110,otMax:10,otPen:1,otPts:10,cCap:10};
+const KPI2_DEF={rv:3,since:'2026-10',userStd:80,mgrMax:5,perTask:2,compMax:10,latePen:1,ncPen:2,lateAfter:'08:05',gaMax:0,mocMax:5,taskCap:110,otMax:10,otPen:1,otPts:10,cCap:10};
 /* mục Work B "Số giờ làm thêm trong tháng không vượt quá … giờ": ghi từng lần OT như đi trễ, tổng ≤ otMax giờ = đủ điểm, mỗi giờ vượt (làm tròn lên) trừ otPen điểm */
 const isOtRow=r=>{if(!r)return false;if(r.src==='ot')return true;if(r.src==='tasks')return false;   /* nhận theo tên mục: “Số giờ làm thêm … không vượt quá …”; mục báo cáo OT (WTR, Off days…) vẫn tính theo việc */
   const t=norm(r.text||'');return /gio lam them/.test(t)&&/khong vuot|vuot qua|toi da|duoi/.test(t)||/average (ot|overtime) (hours|of staff)/.test(t)};
@@ -131,8 +131,10 @@ const isOtherTxt=r=>!!r&&OTHER_RX.test(norm(r.text||''));
 function otherIdsOf(kc){const s=new Set(),rows=(kc&&kc.rows)||[];
   rows.forEach((r,i)=>{if(!isOtherTxt(r))return;if(r.w!=null){s.add(r.id);return}for(let j=i+1;j<rows.length&&!rows[j].no&&rows[j].w!=null;j++)s.add(rows[j].id)});return s}
 /* quy chế lưu trước bản rv 2 (Work C = hỗ trợ 10 + MOC 10 + giao việc 10): bỏ các số cũ của Work C, dùng mặc định mới MOC 5 + giao việc 5 */
-const kpi2=()=>{const s={...((db&&db.company&&db.company.kpi2)||{})};if((s.rv||0)<2)['gaMax','mocMax','mgrMax','cCap'].forEach(k=>delete s[k]);return{...KPI2_DEF,...s,gaMax:0}};
+const kpi2=()=>{const s={...((db&&db.company&&db.company.kpi2)||{})};if((s.rv||0)<2)['gaMax','mocMax','mgrMax','cCap'].forEach(k=>delete s[k]);if((s.rv||0)<3)delete s.ncPen;return{...KPI2_DEF,...s,gaMax:0}};
 const isV2=ym=>!!ym&&ym>=kpi2().since;
+/* A.1: từ T11/2026 trừ ncPen (mặc định 2) mỗi lần lỗi; các tháng trước giữ trừ 1 */
+const A1_PEN_FROM='2026-11',a1Pen=(ym,P)=>ym&&ym<A1_PEN_FROM?1:(P||kpi2()).ncPen;
 function monthStats(m,ym,kc){
   const v2=isV2(ym),P=kpi2(),rows=((m&&m.tasks)||[]).map(t=>({t,sc:scoreTask(t)}));
   /* scored = việc đã hoàn thành (có deadline + ngày hoàn thành) · counted = đã Duyệt · pending = chờ duyệt · recheck = Re-check
@@ -166,7 +168,7 @@ function monthStats(m,ym,kc){
     const nv=k=>nOk(m&&m[k])?Math.max(0,+m[k]):null,ncK=ks=>st.ncList.filter(x=>ks.includes(x.k||'audit')).length;
     st.a1={late:nv('a1Late')??st.lateList.length,safe:nv('a1Safe')??ncK(['safety']),audit:nv('a1Audit')??ncK(['audit','iso'])};
     st.a1Err=st.a1.late+st.a1.safe+st.a1.audit;
-    st.pComp=Math.max(0,P.compMax-P.ncPen*st.a1Err);
+    st.a1Pen=a1Pen(ym,P);st.pComp=Math.max(0,P.compMax-st.a1Pen*st.a1Err);
     /* Work A – A.2 Số giờ làm thêm: mục "Số giờ làm thêm … không vượt quá" của danh mục chuyển lên đây (giữ trọng số của mục).
        Tổng giờ trong tháng ≤ otMax = đủ điểm, vượt = 0 điểm */
     const all=kc?((kc.rows)||[]).filter(r=>r.w!=null&&+r.w>0):[],otRow=all.find(isOtRow)||null,res0=(m&&m.kri)||{};
@@ -376,6 +378,8 @@ function hydrateGroups(){
     if(g.title)t.title=g.title;t.submitted=grpDone(g,s.empId);if(!t.carriedFrom)t.deadline=g.deadline||null;
   })));
 }
+/* Deadline nằm ở tháng sau tháng của bảng việc → tháng cần chuyển tới ({year,mm}), không thì null */
+function dlTarget(t,year,mm){const d=t&&!t.submitted&&!t.movedTo&&!t.gid&&t.deadline;if(!d||!/^\d{4}-\d{2}/.test(d))return null;const ym=d.slice(0,7);return ym>`${year}-${mm}`?{year:+ym.slice(0,4),mm:ym.slice(5,7)}:null}
 /* Nhóm bị khoá (nhân viên không đổi ngày hoàn thành / nội dung) khi quản lý đã Duyệt bản việc của bất kỳ ai trong nhóm. Chỉ quản lý tính được (thấy mọi bảng). */
 function relockGroups(){
   if(!can('manage')||!db.groups||!db.groups.length)return;
@@ -384,8 +388,8 @@ function relockGroups(){
 }
 
 /* ---------- chuyển việc chưa hoàn thành sang tháng sau ---------- */
-function moveTasks(empId,year,mm,ids,newDeadline){
-  const nx=nextOf(year,mm);let n=0;
+function moveTasks(empId,year,mm,ids,newDeadline,to){
+  const nx=to||nextOf(year,mm);let n=0;   /* to = {year,mm}: chuyển thẳng tới tháng của deadline */
   const ok=transact(()=>{
     const src=sheetOf(empId,year);if(!src)throw new Error('Không tìm thấy bảng KPI.');
     const dst=sheetOf(empId,nx.year,true);

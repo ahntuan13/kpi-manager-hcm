@@ -1172,3 +1172,9 @@ table.parts .ok{color:#11804f;font-weight:600;white-space:nowrap}
 .pbar{display:flex;align-items:center;gap:10px;margin:2px 0 8px;font-size:13px}
 .pbar i{flex:1;height:8px;background:#e8ecef;border-radius:5px;overflow:hidden}.pbar i b{display:block;height:100%;background:#2e7d6b;transition:width .3s}
 @media (max-width:640px){table.parts th:nth-child(4),table.parts td:nth-child(4){width:auto}}
+/* Thêm việc nhiều mục */
+#kt-items .mv{display:inline-block;background:#e0f2fe;color:#075985;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+#kt-items .keep{display:inline-block;background:#dcfce7;color:#11804f;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+#kt-items .xb{border:0;background:none;color:#b3261e;font-size:16px;cursor:pointer;padding:2px 6px}
+#kt-items .addm{width:100%;border:1px dashed #9ca3af;background:transparent;border-radius:8px;padding:7px 12px;font-size:13px;margin-top:4px;cursor:pointer;color:inherit}
+#kt-items .addm:hover{border-color:#2e7d6b;color:#2e7d6b}
