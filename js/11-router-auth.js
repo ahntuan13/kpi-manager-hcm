@@ -55,7 +55,7 @@ SUB.login=form=>{
   const d=fd(form),u=db.users.find(x=>x.username.toLowerCase()===d.username.trim().toLowerCase());
   if(!u||!u.active||u.pass!==pw(d.password))return toast('Sai tên đăng nhập hoặc mật khẩu.','error');
   if(!ROLES[u.role])return toast('Tài khoản chưa được cấp vai trò. Liên hệ Admin.','error');
-  session={id:u.id,name:u.name,role:u.role,username:u.username,empId:u.empId||''};sessionStorage.setItem(SS_KEY,u.id);
+  session={id:u.id,name:u.name,role:u.role,username:u.username,empId:u.empId||''};sessionStorage.setItem(SS_KEY,u.id);setTimeout(()=>{try{migItems()}catch(e){}},0);
   flipPage(u.name).then(()=>{$('#app').innerHTML='';render(false)});   /* lật trang sổ rồi mới vào app */
 };
 ACT.logout=()=>{notifStop();$('#npanel')?.remove();$('#npop')?.remove();session=null;sessionStorage.removeItem(SS_KEY);closeModal();$('#app').innerHTML='';render()};

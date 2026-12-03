@@ -192,7 +192,7 @@ function monthTable(e,y,mm,st,opt={}){
   const cols=[
     {h:'STT',c:'num',f:r=>grp?'':r.i+1,x:r=>grp?'':r.i+1,hf:h=>esc(kpiNo(h)),hx:kpiNo},
     grp?{h:'Trọng số nhóm',c:'num',f:()=>'',x:()=>'',hf:h=>h.lv==='sec'?P.userStd+'%':'',hx:h=>h.lv==='sec'?P.userStd+'%':''}:null,
-    {h:'Nội dung công việc / Đóng góp',c:'ttl',f:r=>`${r.t.carriedFrom?`<span class="pf">Chuyển từ ${mLbl(r.t.carriedFrom.month,r.t.carriedFrom.year,y)}</span>`:''}${tagBd(r.t)}${grpBd(r.t,e.id)}<span class="tt">${esc(r.t.title)}</span>${grp&&w&&r.sc.state!=='moved'&&!kpiHas(kc,r.t.kpi)?`<span class="kpw">${kpiSel(kc,'',`data-kpi aria-label="Chỉ tiêu KPI cho việc ${r.i+1}"`)}<button type="button" class="btn sm" data-act="kpi-set" data-e="${e.id}" data-y="${y}" data-mm="${mm}" data-id="${r.t.id}" disabled aria-label="Gắn chỉ tiêu KPI cho việc ${r.i+1}">Gắn</button></span>`:''}`,x:r=>r.t.title,
+    {h:'Nội dung công việc / Đóng góp',c:'ttl',f:r=>`${r.t.carriedFrom?`<span class="pf">Chuyển từ ${mLbl(r.t.carriedFrom.month,r.t.carriedFrom.year,y)}</span>`:''}${itemsOf(r.t).length?(()=>{const it=itemsOf(r.t),k=it.filter(x=>x.done).length;return `<span class="pf mitem${k===it.length?' all':''}" title="${esc(it.map((x,i)=>`${x.done?'✓':'○'} ${i+1}. ${x.n}${x.d?' – '+fmtDate(x.d):''}`).join('\n'))}">☑ ${k}/${it.length} mục xong</span>`})():''}${tagBd(r.t)}${grpBd(r.t,e.id)}<span class="tt">${esc(r.t.title)}</span>${grp&&w&&r.sc.state!=='moved'&&!kpiHas(kc,r.t.kpi)?`<span class="kpw">${kpiSel(kc,'',`data-kpi aria-label="Chỉ tiêu KPI cho việc ${r.i+1}"`)}<button type="button" class="btn sm" data-act="kpi-set" data-e="${e.id}" data-y="${y}" data-mm="${mm}" data-id="${r.t.id}" disabled aria-label="Gắn chỉ tiêu KPI cho việc ${r.i+1}">Gắn</button></span>`:''}`,x:r=>r.t.title,
       hf:h=>h.lv==='none'?`<span class="tt">Chưa phân loại</span><small>${w?'Chọn chỉ tiêu KPI cho từng việc ở ô bên dưới.':'Các việc chưa được gắn chỉ tiêu KPI.'}</small>`:kpiTtl(h.lv==='line'?h.row.text:h.text,h.lv==='line'?'▸ ':'',h.row&&h.row.rule),
       hx:h=>h.lv==='none'?'Chưa phân loại':h.lv==='line'?h.row.text:h.text},
     flat?{h:'Mục Work B',c:'kric',f:r=>{const k=kpiRows(kc).find(z=>z.id===r.t.kpi);if(k)return `<span class="kri-l${k.src!=='res'?' on':''}" title="${esc(k.text)}">${esc(wbCode(kc,k.id)+' '+kpiLabel(k.text))}</span>${k.src!=='res'?'':'<small class="muted">mục này không tính từ việc</small>'}`;
@@ -542,11 +542,12 @@ function taskForm(empId,y,mm,id,opt={}){
     ${glock?'<p class="hint full">Việc làm chung này đã được quản lý Duyệt cho một người trong nhóm nên nội dung, deadline và Ngày hoàn thành không đổi được nữa.</p>':''}
     ${mg?`<div class="f full"><span>Tag ${assign?'cho việc giao':''} <small class="muted">(nhân viên sẽ thấy trên việc của mình)</small></span><div class="tgs" role="group" aria-label="Tag">${Object.entries(TAGS).map(([k,l])=>`<label class="tgck ${k}"><input type="checkbox" name="tag_${k}" ${tg.includes(k)?'checked':''}> ${l}</label>`).join('')}</div></div>`:''}
     <label class="f full"><span>Nội dung công việc / Đóng góp <i style="color:var(--bad);font-style:normal">*</i></span><textarea class="in" name="title" rows="3" ${lock?'readonly':''}>${esc(t.title)}</textarea></label>
+    ${itemsBlk(t,y,mm,{edit:!!id,mg,mgrTask:assign||byMgr(t),grp:!!g})}
     ${kpiRows(kc).length?`<label class="f full"><span>Mục Work B${kreq?' <i style="color:var(--bad);font-style:normal">*</i>':''} <small class="muted">(việc thuộc mục nào trong khung Work B)</small></span>${kpiSel(kc,t.kpi,kreq?'required':'')}<small class="muted" id="kt-rule"></small></label>`:''}
     ${kpiRows(kc).length?`<input type="hidden" name="weight" value="${esc(wOk(+t.weight)?t.weight:(t.weight||1))}">`:bmV2?`<div class="f"><span>Điểm</span><div class="hint">Việc quản lý giao: không dùng trọng số; điểm giao việc do quản lý chấm ở Work C (tối đa ${kpi2().mgrMax}).</div><input type="hidden" name="weight" value="${esc(wOk(+t.weight)?t.weight:(t.weight||1))}"></div>`:inp('weight',`Trọng số – nhân viên tự chấm (${W_MIN}–${W_MAX})`,t.weight,{type:'number',step:legacy?'any':'1',req:1,attrs:legacy?'':`min="${W_MIN}" max="${W_MAX}" inputmode="numeric"`})}${mg?sel('approval','Quản lý duyệt',[['','Chờ duyệt'],[AP_VAL.ok,'Duyệt – tính điểm vào KPI'],[AP_VAL.recheck,'Re-check – không tính điểm']],AP_VAL[ap]):`<div class="f"><span>Quản lý duyệt</span><div>${apBd(ap)}</div></div>`}
     ${legacy?`<p class="hint full">Trọng số đang lưu là ${esc(t.weight)}, nằm ngoài thang ${W_MIN}–${W_MAX}. Có thể giữ nguyên; nếu sửa, hãy nhập số nguyên từ ${W_MIN} đến ${W_MAX}.</p>`:''}
-    ${inp('deadline',dlock?'Deadline <small class="muted">🔒 đã khoá, cần dời thì nhờ quản lý</small>':`Deadline${dself?' <small class="muted">(tự nhập để theo dõi việc được giao)</small>':' <small class="muted">(deadline sang tháng sau → việc tự chuyển qua tháng đó)</small>'}`,t.deadline||'',{type:'date',attrs:dlock?'readonly aria-readonly="true"':''})}${gsp?`<div class="f"><span>Ngày hoàn thành</span><div class="hint" id="kt-subv">${t.submitted?'✓ '+fmtDate(t.submitted):'Tích <b>Đã xong</b> ở bảng phân việc bên dưới'}</div><input type="hidden" name="submitted" value="${esc(t.submitted||'')}" data-own="${empId}"></div>`:inp('submitted',g?'Ngày hoàn thành <small class="muted">(áp dụng cho cả nhóm)</small>':'Ngày hoàn thành',t.submitted||'',{type:'date',attrs:glock?'readonly':''})}
-    ${!id?itemsBlk(y,mm,assign):''}${partsBlk}${mateBlk}
+    ${inp('deadline',dlock?'Deadline <small class="muted">🔒 đã khoá, cần dời thì nhờ quản lý</small>':`Deadline${dself?' <small class="muted">(tự nhập để theo dõi việc được giao)</small>':' <small class="muted">(deadline sang tháng sau → việc tự chuyển qua tháng đó)</small>'}`,t.deadline||'',{type:'date',attrs:dlock?'readonly aria-readonly="true" data-ro="1"':''})}${gsp?`<div class="f"><span>Ngày hoàn thành</span><div class="hint" id="kt-subv">${t.submitted?'✓ '+fmtDate(t.submitted):'Tích <b>Đã xong</b> ở bảng phân việc bên dưới'}</div><input type="hidden" name="submitted" value="${esc(t.submitted||'')}" data-own="${empId}"></div>`:inp('submitted',g?'Ngày hoàn thành <small class="muted">(áp dụng cho cả nhóm)</small>':'Ngày hoàn thành',t.submitted||'',{type:'date',attrs:glock?'readonly data-ro="1"':''})}
+    ${partsBlk}${mateBlk}
     <div class="f full"><span>${kpiRows(kc).length?'Tình trạng':'Điểm (tự động tính)'}</span><div class="hint scp" id="kt-prev" aria-live="polite" ${kpiRows(kc).length?'data-err="1"':''}>–</div></div>
     ${txa('note','Ghi chú / Link bằng chứng <small class="muted">(nhân viên nhập)</small>',t.note||'',{full:1,rows:3})}
     ${evBlock(id?t:null,{edit:true,assign})}
@@ -556,19 +557,37 @@ function taskForm(empId,y,mm,id,opt={}){
     {footer:(id&&canDelTask(empId,t)?`<button class="btn danger" data-act="kt-del" data-e="${empId}" data-y="${y}" data-mm="${mm}" data-id="${id}" style="margin-right:auto">${g?'Rời việc làm chung':'Xoá việc'}</button>`:'')+(mv?`<button type="button" class="btn acc" id="kt-mv" data-act="kt-move-edit">Chuyển sang ${nxL}</button>`:'')+cancelBtn+`<button class="btn primary" form="mf">${assign?'Giao việc':'Lưu'}</button>`,size:'wide kt'});
   ktPreview();
 }
-/* Thêm việc nhiều mục: mỗi mục 1 deadline riêng → lưu thành từng việc; mục có deadline sang tháng sau tự chuyển qua tháng đó */
-const itemRow=(i,n='',d='')=>`<tr><td class="c">${i}</td><td><input class="in" name="si_n_${i}" value="${esc(n)}" maxlength="300" placeholder="Nội dung mục" aria-label="Nội dung mục ${i}"></td><td><input class="in" type="date" name="si_d_${i}" value="${esc(d)}" aria-label="Deadline mục ${i}"></td><td class="si-m"></td><td><button type="button" class="xb" data-act="si-x" aria-label="Xoá mục">✕</button></td></tr>`;
-function itemsBlk(y,mm,asg){return `<div class="f full" id="kt-items" data-ym="${y}-${mm}"><span>Các mục trong việc <small class="muted">(tuỳ chọn – mỗi mục 1 deadline riêng; lưu xong mỗi mục thành 1 việc${asg?' By Manager cho người được giao; giao nhiều người thì mỗi mục là 1 việc làm chung':''})</small></span>
-  <table class="parts si" hidden><thead><tr><th class="c" style="width:40px">#</th><th>Nội dung mục</th><th style="width:170px">Deadline</th><th style="width:170px">Thuộc tháng</th><th style="width:36px"></th></tr></thead><tbody></tbody></table>
+/* Các mục chi tiết của việc (vẫn là 1 việc): nằm ngay dưới Nội dung. Thêm việc: nhập mục + deadline; Sửa việc: thêm cột Đã xong + Ngày hoàn thành.
+   Nhân viên với việc quản lý giao: sửa nội dung mục, thêm mục của mình; deadline mục do quản lý đặt thì khoá. */
+const itemRow=(i,x,o)=>{const lk=!o.mg&&o.mgrTask&&x.dm&&x.id;   /* mục quản lý đặt: nhân viên không đổi deadline, không xoá */
+  return `<tr class="${x.done?'done':''}"><td class="c">${i}<input type="hidden" name="si_id_${i}" value="${esc(x.id||'')}"></td><td class="pj"><input class="in" name="si_n_${i}" value="${esc(x.n||'')}" maxlength="300" placeholder="Nội dung mục" aria-label="Nội dung mục ${i}"></td>
+  <td><input class="in" type="date" name="si_d_${i}" value="${esc(x.d||'')}" ${lk?'readonly title="Deadline do quản lý đặt"':''} aria-label="Deadline mục ${i}"></td>
+  ${o.edit?`<td class="c"><input type="checkbox" name="si_c_${i}" data-sc="${i}" ${x.done?'checked':''} aria-label="Đã xong mục ${i}"></td><td><input class="in" type="date" name="si_dt_${i}" data-sd="${i}" value="${esc(x.done||'')}" aria-label="Ngày hoàn thành mục ${i}"></td>`:''}
+  <td class="si-m"></td><td>${lk?'':`<button type="button" class="xb" data-act="si-x" aria-label="Xoá mục">✕</button>`}</td></tr>`};
+function itemsBlk(t,y,mm,o){const it=itemsOf(t);window._siO=o;
+  return `<div class="f full ibox" id="kt-items" data-ym="${y}-${mm}" data-edit="${o.edit?1:''}" data-grp="${o.grp?1:''}"><div class="ih"><span>Các mục chi tiết của việc này <small class="muted">(tuỳ chọn – vẫn là 1 việc, danh sách chỉ hiện nội dung chính)</small></span><b class="si-p"></b></div>
+  <table class="parts si" ${it.length?'':'hidden'}><thead><tr><th class="c" style="width:36px">#</th><th>Mục</th><th style="width:150px">Deadline</th>${o.edit?'<th class="c" style="width:64px">Đã xong</th><th style="width:150px">Ngày hoàn thành</th>':''}<th style="width:120px">Thuộc tháng</th><th style="width:30px"></th></tr></thead>
+  <tbody>${it.map((x,i)=>itemRow(i+1,x,o)).join('')}</tbody></table>
   <button type="button" class="addm" data-act="si-add">＋ Thêm mục</button>
-  <small class="muted si-h" hidden>Mục để trống deadline thì lấy Deadline ở trên. Deadline trong tháng → giữ ở tháng này; deadline sang tháng sau → tự chuyển qua tháng đó (ghi "Chuyển từ T…").</small></div>`}
-function siSync(){const box=$('#kt-items');if(!box)return;const ymI=$('#mf [name=ym]'),ym=ymI&&/^\d{4}-\d{2}$/.test(ymI.value)?ymI.value:box.dataset.ym,rows=$$('#kt-items tbody tr'),dl=($('#mf [name=deadline]')||{}).value||'';
+  <small class="muted si-h" ${it.length?'':'hidden'}>Deadline của việc = deadline trễ nhất của các mục${o.edit?'; tích xong hết → Ngày hoàn thành tự điền = ngày xong mục cuối':''}.${o.grp?'':' Mục chưa xong có deadline sang tháng sau → tự tách sang tháng đó (cùng nội dung chính, ghi "Chuyển từ T…").'}</small></div>`}
+function siSync(){const box=$('#kt-items');if(!box)return;const ymI=$('#mf [name=ym]'),ym=ymI&&/^\d{4}-\d{2}$/.test(ymI.value)?ymI.value:box.dataset.ym,rows=$$('#kt-items tbody tr'),ed=!!box.dataset.edit,grp=!!box.dataset.grp;
   box.querySelector('table').hidden=box.querySelector('.si-h').hidden=!rows.length;
-  rows.forEach((r,i)=>{r.cells[0].textContent=i+1;const d=r.querySelector('[type=date]').value||dl,m=r.querySelector('.si-m');
-    m.innerHTML=!d?'<span class="muted">–</span>':d.slice(0,7)>ym?`<span class="mv">➜ Tự chuyển T${d.slice(5,7)}/${d.slice(0,4)}</span>`:`<span class="keep">✓ Giữ T${ym.slice(5,7)}</span>`})}
-ACT['si-add']=()=>{const tb=$('#kt-items tbody');if(!tb)return;const n=Math.max(0,...$$('#kt-items tbody input[name^=si_n_]').map(i=>+i.name.slice(5)))+1;tb.insertAdjacentHTML('beforeend',itemRow(n));siSync();tb.lastElementChild.querySelector('input').focus()};
+  const dlI=$('#mf [name=deadline]'),sbI=$('#mf [name=submitted]');let mx='',dn=[],keepN=0;
+  rows.forEach((r,i)=>{r.cells[0].firstChild.textContent=i+1;const d=r.querySelector('[name^=si_d_]').value,c=r.querySelector('[data-sc]'),dt=r.querySelector('[data-sd]'),m=r.querySelector('.si-m'),done=c?c.checked:false;
+    const later=!grp&&!done&&d&&d.slice(0,7)>ym;r.classList.toggle('done',done);
+    m.innerHTML=done?'<span class="keep">✓ Xong</span>':!d?'<span class="muted">–</span>':later?`<span class="mv">➜ T${d.slice(5,7)}/${d.slice(0,4)}</span>`:`<span class="keep">✓ Giữ T${ym.slice(5,7)}</span>`;
+    if(!later){keepN++;if(d&&d>mx)mx=d;dn.push(done&&dt?dt.value:'')}});
+  const p=box.querySelector('.si-p');p.textContent=rows.length&&ed?`${dn.filter(Boolean).length}/${keepN} mục xong`:'';
+  /* có mục: Deadline / Ngày hoàn thành của việc tự tính, không nhập tay */
+  const auto=keepN>0;
+  if(dlI&&!(dlI.dataset.ro)){if(auto&&mx){dlI.value=mx;dlI.readOnly=true;dlI.title='Tự tính từ các mục'}else{dlI.readOnly=false;dlI.title=''}}
+  if(sbI&&sbI.type==='date'&&!(sbI.dataset.ro)){if(auto){sbI.value=ed&&dn.every(Boolean)?dn.sort().pop():'';sbI.readOnly=true;sbI.title='Tự điền khi tích xong hết các mục'}else{sbI.readOnly=false;sbI.title=''}}
+  if(typeof ktPreview==='function')ktPreview()}
+ACT['si-add']=()=>{const tb=$('#kt-items tbody');if(!tb)return;const n=Math.max(0,...$$('#kt-items tbody input[name^=si_n_]').map(i=>+i.name.slice(5)))+1;tb.insertAdjacentHTML('beforeend',itemRow(n,{},window._siO||{}));siSync();tb.lastElementChild.querySelector('input[name^=si_n_]').focus()};
 ACT['si-x']=el=>{el.closest('tr').remove();siSync()};
-document.addEventListener('change',e=>{if(e.target.closest&&(e.target.closest('#kt-items')||(['deadline','ym'].includes(e.target.name)&&e.target.closest('#mf'))))siSync()});
+document.addEventListener('change',e=>{const el=e.target;if(!el.closest)return;
+  if(el.closest('#kt-items')){const k=el.dataset.sc||el.dataset.sd;if(k){const c=$(`#mf [data-sc="${k}"]`),d=$(`#mf [data-sd="${k}"]`);if(el===c){if(c.checked&&!d.value)d.value=todayStr();if(!c.checked)d.value=''}else c.checked=!!d.value}siSync()}
+  else if(['ym'].includes(el.name)&&el.closest('#mf'))siSync()});
 /* chọn người làm chung: chọn đúng một dòng gợi ý là thêm vào danh sách */
 function mateSync(){const h=$('#mf input[name=mates]'),box=$('#kt-mates-new');if(!h||!box)return;const ids=h.value?h.value.split(','):[];
   box.innerHTML=ids.map(x=>{const k=Object.keys(MATE_OPTS).find(v=>MATE_OPTS[v]===x)||x;return `<span class="chip new">＋ ${esc(k)} <button type="button" class="x" data-act="mate-x" data-id="${x}" aria-label="Bỏ ${esc(k)}">✕</button></span>`}).join('')}
@@ -592,7 +611,7 @@ document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#a
 ACT['mate-x']=el=>{const h=$('#mf input[name=mates]');if(!h)return;h.value=h.value.split(',').filter(x=>x&&x!==el.dataset.id).join(',');mateSync()};
 function ktRead(form){const d=fd(form),w=String(d.weight??'').trim().replace(',','.');return{title:(d.title||'').trim(),weight:w===''?NaN:Number(w),deadline:d.deadline||null,submitted:d.submitted||null,approval:d.approval||'',note:(d.note||'').trim(),
   mc:(d.mc||'').trim(),tags:Object.keys(TAGS).filter(k=>d['tag_'+k]),emps:Object.keys(d).filter(k=>k.startsWith('emp_')).map(k=>d[k]),ym:d.ym,mates:(d.mates||'').split(',').filter(Boolean),kpi:d.kpi||'',
-  items:Object.keys(d).filter(k=>k.startsWith('si_n_')&&String(d[k]).trim()).sort((a,b)=>a.slice(5)-b.slice(5)).map(k=>({n:String(d[k]).trim(),d:d['si_d_'+k.slice(5)]||''})),
+  items:Object.keys(d).filter(k=>k.startsWith('si_n_')&&String(d[k]).trim()).sort((a,b)=>a.slice(5)-b.slice(5)).map(k=>{const i=k.slice(5);return{id:d['si_id_'+i]||'',n:String(d[k]).trim(),d:d['si_d_'+i]||null,done:('si_dt_'+i) in d?(d['si_c_'+i]?d['si_dt_'+i]||todayStr():null):undefined}}),
   jobs:Object.fromEntries(Object.keys(d).filter(k=>k.startsWith('job_')).map(k=>[k.slice(4),String(d[k]).trim()])),
   parts:Object.fromEntries([...new Set(Object.keys(d).filter(k=>/^p[jd]_/.test(k)).map(k=>k.slice(3)))].map(x=>[x,{job:'pj_'+x in d?String(d['pj_'+x]).trim():undefined,done:'pd_'+x in d?(d['pc_'+x]?d['pd_'+x]||todayStr():null):undefined}]))}}
 function ktPreview(){const form=$('form[data-submit="kt-save"]'),el=$('#kt-prev');if(!form||!el)return;const d=ktRead(form),sc=scoreTask(d),mg=can('manage');
@@ -613,6 +632,13 @@ ACT['kt-edit']=el=>taskForm(el.dataset.e,el.dataset.y,el.dataset.mm,el.dataset.i
 /* Giao việc: mở từ trang nhân viên (đã biết nhân viên, tháng) hoặc từ danh sách nhân viên (chọn trong hộp thoại) */
 ACT['kt-assign']=el=>{if(!can('manage'))return toast('Chỉ quản lý được giao việc.','error');const d=el.dataset;taskForm(d.e||'',d.y||curYear(),MM.includes(d.mm)?d.mm:curMonth(),null,{assign:true})};
 const mcNew=text=>({text,by:session?.name||'Quản lý',at:todayStr(),done:false});
+/* Mục chưa xong có deadline sang tháng sau: chuyển vào việc tiếp nối ở tháng đó (cùng nội dung chính, ghi "Chuyển từ"); có sẵn thì gộp thêm mục */
+function itCont(e,t,year,mm,k,its){const ty=k.slice(0,4),tm=k.slice(5),sh=sheetOf(e,ty,true),list=sh.months[tm].tasks;
+  let c=list.find(x=>x.carriedFrom&&x.carriedFrom.id===t.id&&!x.movedTo);
+  if(!c){c={id:uid('t'),title:t.title,weight:t.weight,kpi:t.kpi,note:'',approval:'',submitted:null,items:[],carriedFrom:{year,month:mm,id:t.id,deadline:null}};
+    ['by','byName','byAt','tags'].forEach(f=>{if(t[f]!==undefined)c[f]=Array.isArray(t[f])?[...t[f]]:t[f]});list.push(c)}
+  const have=new Set(itemsOf(c).map(x=>x.id));c.items=[...itemsOf(c),...its.filter(x=>!have.has(x.id)).map(x=>({...x}))];
+  const ag=itemsAgg(c.items);c.deadline=ag.deadline;c.submitted=ag.submitted;c.carriedFrom.deadline=c.carriedFrom.deadline||ag.deadline;sh.updatedAt=todayStr()}
 /* Lưu việc trong hộp Thêm / Sửa / Giao việc. Trả về {e,y,mm,id,n} của việc, hoặc null khi không lưu được. */
 function ktSave(form){
   const ds=form.dataset,d=ktRead(form),mg=can('manage'),assign=!!ds.assign,fail=m=>{toast(m,'error');return null};
@@ -631,15 +657,24 @@ function ktSave(form){
   if(!mg&&cur&&cur.deadline&&byMgr(cur)&&!dSelf)d.deadline=cur.deadline;   /* deadline việc quản lý giao: khoá với nhân viên */
   if(!mg&&g0&&g0.locked&&!grpSplit(g0)){d.title=g0.title||cur.title;d.submitted=g0.submitted||null;if(!cur.carriedFrom)d.deadline=g0.deadline||null}
   if(!d.title)return fail('Nhập nội dung công việc.');
+  /* các mục chi tiết: ghép với mục đang lưu (giữ id, cờ quản lý đặt); nhân viên không đổi deadline / không xoá mục quản lý đặt */
+  const mgrT=assign||byMgr(cur),old=itemsOf(cur),seen=new Set();
+  let items=d.items.map(x=>{const o=x.id&&old.find(z=>z.id===x.id);if(o)seen.add(o.id);const it={id:o?o.id:uid('i'),n:x.n,d:x.d||null,done:x.done!==undefined?x.done:(o?o.done||null:null),dm:o?!!o.dm:mg&&mgrT};
+    if(!mg&&mgrT&&o&&o.dm)it.d=o.d||null;return it});
+  if(!mg&&mgrT)old.filter(o=>o.dm&&!seen.has(o.id)).forEach(o=>items.push({...o}));
+  const spl=itemsSplit(items,y,mm);
+  if(g0||!spl.keep.length){spl.keep=items;spl.later={}}   /* việc làm chung: không tự tách mục; tất cả mục đều sang tháng sau: cả việc chuyển theo deadline */
+  if(items.length){const ag=itemsAgg(spl.keep,d.deadline);if(!(!mg&&byMgr(cur)&&!dSelf))d.deadline=ag.deadline;d.submitted=ag.submitted}
   /* Khung 2: chỉ tiêu KPI bắt buộc với việc mới và khi nhân viên lưu; để trống thì giữ nguyên chỉ tiêu đang gắn (không xoá id cũ) */
   const kc=!assign&&!byMgr(cur)&&isV2(`${y}-${mm}`)?kpiOf(e,y):null;
   if(!kpiHas(kc,d.kpi))d.kpi='';
   if(kpiRows(kc).length&&!d.kpi&&(!mg||!id))return fail('Chọn mục Work B cho việc này.');
   if(!(cur&&d.weight===+cur.weight)&&!wOk(d.weight))return fail(`Trọng số là số nguyên từ ${W_MIN} đến ${W_MAX}.`);
   if(mg&&apOf(d)==='ok'&&!(d.deadline&&d.submitted))return fail('Việc chưa có Deadline và Ngày hoàn thành nên chưa có điểm để Duyệt.');
-  let tid=id,added=0,addedIds=[],gRef=null;const itemIds=[];let moved=[];const prevAp=cur?apOf(cur):'',prevMc=mcOf(cur)?mcOf(cur).text:'';
+  let tid=id,added=0,addedIds=[],gRef=null;let moved=[];const prevAp=cur?apOf(cur):'',prevMc=mcOf(cur)?mcOf(cur).text:'';
   const ok=transact(()=>{
     const fill=t=>{Object.assign(t,{title:d.title,weight:d.weight,deadline:d.deadline,submitted:d.submitted,note:d.note});delete t.bonusManual;if(d.kpi)t.kpi=d.kpi;
+      if(spl.keep.length)t.items=spl.keep.map(x=>({...x}));else delete t.items;
       if(mg){
         t.approval=d.approval;if(d.tags.length)t.tags=d.tags;else delete t.tags;
         /* Comment by Manager: quản lý ghi bất cứ lúc nào; sửa nội dung = comment mới; xoá trống = bỏ comment */
@@ -651,23 +686,22 @@ function ktSave(form){
       /* giao cho nhiều người: mỗi người một bản việc, cùng một nhóm làm chung */
       const jobs=()=>targets.some(x=>d.jobs[x])&&targets.length>1?Object.fromEntries(targets.map(x=>[x,{job:d.jobs[x]||'',done:null}])):null;
       if(targets.length>1&&targets.some(x=>d.jobs[x]))d.submitted=null;   /* có phân việc: mỗi người tự tích xong */
-      /* nhiều mục: mỗi mục một việc (giao nhiều người = mỗi mục một việc làm chung); deadline sang tháng sau → tạo thẳng ở tháng đó, ghi "Chuyển từ" */
-      const main=d.title,dl0=d.deadline,list=d.items.length?d.items.map(it=>({title:`${main} – ${it.n}`,dl:it.d||dl0||null})):[{title:main,dl:dl0}];
-      list.forEach((it,k)=>{d.title=it.title;d.deadline=it.dl;const to=d.items.length&&!d.submitted?dlTarget({deadline:it.dl},y,mm):null,ty=to?String(to.year):y,tm=to?to.mm:mm;if(to)moved.push(`T${tm}/${ty}`);
-        const g=targets.length>1?newGroup({title:d.title,deadline:d.deadline,submitted:d.submitted,members:targets,y:ty,mm:tm,by:'manager',parts:jobs()}):null;
-        targets.forEach((x,i)=>{const sh=sheetOf(x,ty,true),t={id:uid('t'),by:'manager',byName:session?.name||'',byAt:todayStr()};fill(t);if(g)t.gid=g.id;if(to)t.carriedFrom={year:+y,month:mm,id:null,deadline:it.dl};sh.months[tm].tasks.push(t);sh.updatedAt=todayStr();if(!i&&!k)tid=t.id});
-        if(d.items.length)itemIds.push(k)});
-      d.title=main;d.deadline=dl0;
+      const g=targets.length>1?newGroup({title:d.title,deadline:d.deadline,submitted:d.submitted,members:targets,y,mm,by:'manager',parts:jobs()}):null;
+      if(g&&spl.keep.length)g.items=spl.keep.map(x=>({...x}));
+      targets.forEach((x,i)=>{const sh=sheetOf(x,y,true),t={id:uid('t'),by:'manager',byName:session?.name||'',byAt:todayStr()};fill(t);if(g)t.gid=g.id;sh.months[mm].tasks.push(t);sh.updatedAt=todayStr();if(!i)tid=t.id;
+        /* mục deadline sang tháng sau → việc "Chuyển từ" ở tháng đó (mỗi người / mỗi nhóm) */
+        if(!g)Object.entries(spl.later).forEach(([k,its])=>{itCont(x,t,+y,mm,k,its);moved.push(`T${k.slice(5)}/${k.slice(0,4)}`)})});
+      if(g)Object.entries(spl.later).forEach(([k,its])=>{const ag=itemsAgg(its),ty=k.slice(0,4),tm=k.slice(5);
+        const g2=newGroup({title:d.title,deadline:ag.deadline,submitted:null,members:targets,y:ty,mm:tm,by:'manager',parts:jobs()});g2.items=its.map(z=>({...z}));
+        targets.forEach(x=>{const sh=sheetOf(x,ty,true),t={id:uid('t'),by:'manager',byName:session?.name||'',byAt:todayStr()};fill(t);Object.assign(t,{gid:g2.id,deadline:ag.deadline,submitted:null,items:its.map(z=>({...z})),carriedFrom:{year:+y,month:mm,id:null,deadline:ag.deadline}});sh.months[tm].tasks.push(t);sh.updatedAt=todayStr()});
+        moved.push(`T${tm}/${ty}`)});
     }else{
       const sh=sheetOf(e,y,true),list=sh.months[mm].tasks;let t=id?by(list,id):null;
-      if(!id&&d.items.length){   /* nhiều mục: mỗi mục một việc, cùng tên việc chính */
-        const main=d.title,dl0=d.deadline;d.items.forEach((it,i)=>{const x={id:uid('t')};d.title=`${main} – ${it.n}`;d.deadline=it.d||dl0||null;fill(x);list.push(x);itemIds.push(x.id);if(!i){t=x;tid=x.id}});
-        d.title=main;d.deadline=dl0;
-      }
       if(!t){t={id:uid('t')};list.push(t);tid=t.id}
-      if(!itemIds.length)fill(t);if(dSelf){if(t.deadline)t.dlSelf=true;else delete t.dlSelf}else if(mg&&cur&&(cur.deadline||null)!==(d.deadline||null))delete t.dlSelf;   /* quản lý đặt lại deadline: khoá với nhân viên */
+      fill(t);
+      Object.entries(spl.later).forEach(([k,its])=>{itCont(e,t,+y,mm,k,its);moved.push(`T${k.slice(5)}/${k.slice(0,4)}`)});if(dSelf){if(t.deadline)t.dlSelf=true;else delete t.dlSelf}else if(mg&&cur&&(cur.deadline||null)!==(d.deadline||null))delete t.dlSelf;   /* quản lý đặt lại deadline: khoá với nhân viên */
       let g=grpOfT(t);
-      if(g){g.title=t.title;if(!t.carriedFrom)g.deadline=t.deadline||null;
+      if(g){g.title=t.title;if(!t.carriedFrom)g.deadline=t.deadline||null;if(items.length||g.items)g.items=itemsOf(t).map(x=>({...x}));if(g.items&&!g.items.length)delete g.items;
         const wasSp=grpSplit(g);   /* nhóm cũ mới được chia việc: phần của mỗi người lấy ngày hoàn thành chung đang có */
         Object.entries(d.parts).forEach(([x,v])=>{if(!g.members.includes(x))return;const P=g.parts||(g.parts={}),c={job:'',done:wasSp?null:g.submitted||null,...(P[x]||{})};
           if(mg&&v.job!==undefined)c.job=v.job;if((mg||x===e)&&v.done!==undefined)c.done=v.done;P[x]=c});
@@ -689,7 +723,7 @@ function ktSave(form){
   });
   if(ok){   /* thông báo */
     const nm=nameOf(e)||session?.name||'';
-    if(assign)targets.forEach(x=>notifyEmp(x,{ic:'📌',title:`Việc mới được giao: ${tShort(d)}${d.items.length?` (${d.items.length} mục)`:''}`,body:`T${mm}/${y}${d.deadline?' · deadline '+fmtDate(d.deadline):''}${d.tags.length?' · '+d.tags.map(k=>TAGS[k]).join(' '):''}${targets.length>1?` · làm chung ${targets.length} người`:''}`,e:x,y,mm}));
+    if(assign)targets.forEach(x=>notifyEmp(x,{ic:'📌',title:`Việc mới được giao: ${tShort(d)}${items.length?` (${items.length} mục)`:''}`,body:`T${mm}/${y}${d.deadline?' · deadline '+fmtDate(d.deadline):''}${d.tags.length?' · '+d.tags.map(k=>TAGS[k]).join(' '):''}${targets.length>1?` · làm chung ${targets.length} người`:''}`,e:x,y,mm}));
     else if(mg){
       const na=apOf(d);if(na!==prevAp)apNotify(e,y,mm,d,na,na==='recheck'?d.mc:'');else if(d.mc&&d.mc!==prevMc)notifyEmp(e,{ic:'💬',title:'Comment by Manager',body:`${tShort(d)}: ${d.mc}`,e,y,mm});
       addedIds.forEach(x=>notifyEmp(x,{ic:'👥',title:'Bạn được thêm vào việc làm chung',body:`${tShort(d)} · T${gRef.mm}/${gRef.year}`,e:x,y:gRef.year,mm:gRef.mm}));
@@ -701,8 +735,8 @@ function ktSave(form){
   /* deadline nhảy sang tháng sau (việc chưa hoàn thành, không phải việc làm chung) → tự chuyển việc qua tháng của deadline */
   if(!ok)moved=[];
   if(ok&&!assign){const list=((sheetOf(e,y)||{months:{}}).months[mm]||{tasks:[]}).tasks;
-    (itemIds.length?itemIds:[tid]).forEach(x=>{const t=by(list,x),to=dlTarget(t,y,mm);if(to&&moveTasks(e,y,mm,[x],null,to))moved.push(`T${to.mm}/${to.year}`)})}
-  return ok?{e,y,mm,id:tid,n:targets.length,added,items:itemIds.length,moved}:null;
+    [tid].forEach(x=>{const t=by(list,x),to=dlTarget(t,y,mm);if(to&&moveTasks(e,y,mm,[x],null,to))moved.push(`T${to.mm}/${to.year}`)})}
+  return ok?{e,y,mm,id:tid,n:targets.length,added,items:0,moved}:null;
 }
 /* thông báo cho nhân viên khi quản lý Duyệt / Re-check một việc */
 function apNotify(e,y,mm,t,val,comment){

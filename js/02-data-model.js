@@ -45,7 +45,7 @@ function migrate(){const d=defaultDB();for(const k in d){if(db[k]===undefined)db
   if(!Array.isArray(db.ppe))db.ppe=[];
   if(!Array.isArray(db.notifs))db.notifs=[];
   db.sheets.forEach(s=>{if(!s.months)s.months={};MM.forEach(m=>{const x=s.months[m]||(s.months[m]={tasks:[],comment:''});if(!Array.isArray(x.tasks))x.tasks=[];if(x.comment==null)x.comment=''})});
-  _hol=null;hydrateGroups()}
+  _hol=null;hydrateGroups();if(typeof setTimeout==='function')setTimeout(()=>{try{migItems()}catch(e){}},0)}
 function needsMigrate(){return db.sheets.some(s=>!s.months||MM.some(m=>!s.months[m]||!Array.isArray(s.months[m].tasks)))}
 function load(){if(CLOUD){db=emptyCloudDB();migrate();return}try{const raw=localStorage.getItem(LS_KEY);db=raw?JSON.parse(raw):defaultDB()}catch(e){db=defaultDB()}migrate()}
 function save(){_hol=null;if(CLOUD){cloudPush();return}try{localStorage.setItem(LS_KEY,JSON.stringify(db))}catch(e){toast('Không lưu được dữ liệu (bộ nhớ trình duyệt đầy?). Hãy xuất sao lưu ngay.','error')}}
@@ -376,7 +376,40 @@ function hydrateGroups(){
   db.sheets.forEach(s=>MM.forEach(mm=>((s.months[mm]&&s.months[mm].tasks)||[]).forEach(t=>{
     const g=t.gid&&!t.movedTo&&G.get(t.gid);if(!g)return;
     if(g.title)t.title=g.title;t.submitted=grpDone(g,s.empId);if(!t.carriedFrom)t.deadline=g.deadline||null;
+    if(Array.isArray(g.items)&&g.items.length)t.items=g.items.map(x=>({...x}));else delete t.items;
   })));
+}
+/* Các mục chi tiết của một việc: t.items = [{id, n: nội dung, d: deadline, done: ngày xong, dm: quản lý đặt}].
+   Vẫn là 1 việc: Deadline = deadline trễ nhất của các mục; Ngày hoàn thành = ngày xong mục cuối khi tất cả đã xong. */
+const itemsOf=t=>t&&Array.isArray(t.items)?t.items:[];
+function itemsAgg(items,dl0){const ds=items.map(x=>x.d).filter(Boolean).sort(),dn=items.map(x=>x.done);
+  return{deadline:ds.length?ds[ds.length-1]:dl0||null,submitted:items.length&&dn.every(Boolean)?dn.sort().pop():null}}
+/* mục chưa xong có deadline sang tháng sau → tách ra theo tháng: {keep, later:{'yyyy-mm':[mục]}} */
+function itemsSplit(items,year,mm){const ym=`${year}-${mm}`,keep=[],later={};
+  items.forEach(x=>{const k=!x.done&&x.d&&/^\d{4}-\d{2}/.test(x.d)?x.d.slice(0,7):'';if(k&&k>ym)(later[k]=later[k]||[]).push(x);else keep.push(x)});return{keep,later}}
+/* Gộp lại các việc đã bị tách theo mục (bản trước: "Việc chính – mục" thành nhiều dòng) thành 1 việc có nhiều mục. Chỉ từ T11/2026, chạy một lần mỗi bảng. */
+let _migRun=false;
+function migItems(){
+  if(_migRun||!db||!session||typeof canSheet!=='function'||typeof transact!=='function')return;
+  const jobs=[];
+  db.sheets.forEach(s=>{if(+s.year<2026||!canSheet(s.empId)||s.itemsMig)return;
+    MM.forEach(mm=>{if(`${s.year}-${mm}`<'2026-11')return;const list=(s.months[mm]&&s.months[mm].tasks)||[],G={};
+      list.forEach(t=>{if(t.gid||t.movedTo||t.carriedFrom||itemsOf(t).length)return;const i=String(t.title||'').indexOf(' – ');if(i<1)return;
+        const k=[t.title.slice(0,i),t.kpi||'',byMgr(t)?'m':'u'].join('\u0001');(G[k]=G[k]||[]).push(t)});
+      Object.values(G).filter(a=>a.length>1).forEach(a=>jobs.push({s,mm,a}))})});
+  const todo=db.sheets.filter(s=>+s.year>=2026&&canSheet(s.empId)&&!s.itemsMig);
+  if(!todo.length)return;
+  _migRun=true;try{transact(()=>{
+    jobs.forEach(({s,mm,a})=>{const list=s.months[mm].tasks,t=a[0],i=t.title.indexOf(' – ');
+      const items=a.map(x=>({id:uid('i'),n:x.title.slice(x.title.indexOf(' – ')+3),d:x.deadline||null,done:x.submitted||null,dm:byMgr(x)}));
+      const ag=itemsAgg(items,t.deadline),aps=[...new Set(a.map(x=>x.approval||''))];
+      t.title=t.title.slice(0,i);t.items=items;t.deadline=ag.deadline;t.submitted=ag.submitted;t.approval=aps.length===1?aps[0]:'';
+      const notes=[...new Set(a.map(x=>(x.note||'').trim()).filter(Boolean))];if(notes.length)t.note=notes.join('\n');
+      const fs=a.flatMap(x=>Array.isArray(x.files)?x.files:[]);if(fs.length)t.files=fs;
+      a.slice(1).forEach(x=>{const k=list.indexOf(x);if(k>=0)list.splice(k,1)});s.updatedAt=todayStr()});
+    todo.forEach(s=>s.itemsMig=1);
+  })}finally{_migRun=false}
+  if(jobs.length&&typeof rerender==='function')rerender();
 }
 /* Deadline nằm ở tháng sau tháng của bảng việc → tháng cần chuyển tới ({year,mm}), không thì null */
 function dlTarget(t,year,mm){const d=t&&!t.submitted&&!t.movedTo&&!t.gid&&t.deadline;if(!d||!/^\d{4}-\d{2}/.test(d))return null;const ym=d.slice(0,7);return ym>`${year}-${mm}`?{year:+ym.slice(0,4),mm:ym.slice(5,7)}:null}

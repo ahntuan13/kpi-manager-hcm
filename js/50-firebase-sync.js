@@ -68,7 +68,7 @@ async function bootSession(u){
     if(p.deleted){toast('Tài khoản đã bị xoá. Hãy liên hệ Admin.','error');await fbAuth.signOut();return}
     if(p.active===false){toast('Tài khoản đã bị khoá.','error');await fbAuth.signOut();return}
     if(!ROLES[p.role]){toast('Tài khoản chưa được cấp vai trò. Hãy liên hệ Admin.','error');await fbAuth.signOut();return}
-    session={id:u.uid,name:p.name||u.email,role:p.role,username:u.email,empId:p.empId||''};
+    session={id:u.uid,name:p.name||u.email,role:p.role,username:u.email,empId:p.empId||''};setTimeout(()=>{try{migItems()}catch(e){}},1500);
     if($('#nbk'))await flipPage(session.name);   /* vừa đăng nhập từ màn hình sổ tay: lật trang rồi mới tải dữ liệu */
     startSync();
   }catch(e){toast(authMsg(e),'error');try{await fbAuth.signOut()}catch(x){}}
