@@ -1184,3 +1184,5 @@ table.parts .ok{color:#11804f;font-weight:600;white-space:nowrap}
 #kt-items table.parts{background:var(--card,#fff)}#kt-items tr.done td.pj input{text-decoration:line-through;color:var(--muted,#888)}
 .pf.mitem{background:#eef2ff;color:#3730a3;font-weight:700}.pf.mitem.all{background:#dcfce7;color:#11804f}
 #mf input[type=date][readonly]{background:var(--bg2,#f3f5f7)}
+#kt-items .st{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+#kt-items .st.ok{background:#dcfce7;color:#11804f}#kt-items .st.early{background:#dbeafe;color:#1d4ed8}#kt-items .st.late{background:#fee2e2;color:#b91c1c}#kt-items .st.wip{background:#f1f5f9;color:#475569}

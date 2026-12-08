@@ -384,6 +384,10 @@ function hydrateGroups(){
 const itemsOf=t=>t&&Array.isArray(t.items)?t.items:[];
 function itemsAgg(items,dl0){const ds=items.map(x=>x.d).filter(Boolean).sort(),dn=items.map(x=>x.done);
   return{deadline:ds.length?ds[ds.length-1]:dl0||null,submitted:items.length&&dn.every(Boolean)?dn.sort().pop():null}}
+/* tình trạng một mục (chỉ để theo dõi, không tính điểm): sớm / đúng hạn / trễ theo ngày làm việc */
+function itemSt(x,today){if(!x.d)return x.done?{c:'ok',l:'Xong'}:{c:'wip',l:'–'};const a=dayNum(x.d);
+  if(x.done){const b=dayNum(x.done);if(b<a)return{c:'early',l:`Sớm ${Math.max(1,networkdays(b+1,a))} ngày`};if(b===a)return{c:'ok',l:'Đúng hạn'};return{c:'late',l:`Trễ ${Math.max(1,networkdays(a+1,b))} ngày`}}
+  const t=dayNum(today||todayStr());return t>a?{c:'late',l:`Quá hạn ${Math.max(1,networkdays(a+1,t))} ngày`}:{c:'wip',l:'Đang làm'}}
 /* mục chưa xong có deadline sang tháng sau → tách ra theo tháng: {keep, later:{'yyyy-mm':[mục]}} */
 function itemsSplit(items,year,mm){const ym=`${year}-${mm}`,keep=[],later={};
   items.forEach(x=>{const k=!x.done&&x.d&&/^\d{4}-\d{2}/.test(x.d)?x.d.slice(0,7):'';if(k&&k>ym)(later[k]=later[k]||[]).push(x);else keep.push(x)});return{keep,later}}
