@@ -192,7 +192,7 @@ function monthTable(e,y,mm,st,opt={}){
   const cols=[
     {h:'STT',c:'num',f:r=>grp?'':r.i+1,x:r=>grp?'':r.i+1,hf:h=>esc(kpiNo(h)),hx:kpiNo},
     grp?{h:'Trọng số nhóm',c:'num',f:()=>'',x:()=>'',hf:h=>h.lv==='sec'?P.userStd+'%':'',hx:h=>h.lv==='sec'?P.userStd+'%':''}:null,
-    {h:'Nội dung công việc / Đóng góp',c:'ttl',f:r=>`${r.t.carriedFrom?`<span class="pf">Chuyển từ ${mLbl(r.t.carriedFrom.month,r.t.carriedFrom.year,y)}</span>`:''}${itemsOf(r.t).length?(()=>{const it=itemsOf(r.t),k=it.filter(x=>x.done).length;return `<span class="pf mitem${k===it.length?' all':''}" title="${esc(it.map((x,i)=>`${x.done?'✓':'○'} ${i+1}. ${x.n}${x.d?' – '+fmtDate(x.d):''}`).join('\n'))}">☑ ${k}/${it.length} mục xong</span>`})():''}${tagBd(r.t)}${grpBd(r.t,e.id)}<span class="tt">${esc(r.t.title)}</span>${grp&&w&&r.sc.state!=='moved'&&!kpiHas(kc,r.t.kpi)?`<span class="kpw">${kpiSel(kc,'',`data-kpi aria-label="Chỉ tiêu KPI cho việc ${r.i+1}"`)}<button type="button" class="btn sm" data-act="kpi-set" data-e="${e.id}" data-y="${y}" data-mm="${mm}" data-id="${r.t.id}" disabled aria-label="Gắn chỉ tiêu KPI cho việc ${r.i+1}">Gắn</button></span>`:''}`,x:r=>r.t.title,
+    {h:'Nội dung công việc / Đóng góp',c:'ttl',f:r=>`${r.t.carriedFrom?`<span class="pf">Chuyển từ ${mLbl(r.t.carriedFrom.month,r.t.carriedFrom.year,y)}</span>`:''}${itemsOf(r.t).length?(()=>{const it=itemsOf(r.t),k=it.filter(x=>x.done).length;return `<span class="pf mitem${k===it.length?' all':''}" title="${esc(it.map((x,i)=>`${x.done?'✓':'○'} ${i+1}. ${x.n}${x.d?' – '+fmtDate(x.d):''}`).join('\n'))}">☑ ${k}/${it.length} mục xong</span>`})():''}${(r.t.itemsOut||[]).length?`<span class="pf mout" title="${esc(r.t.itemsOut.map(x=>`➜ ${x.n} (T${x.ym.slice(5)}/${x.ym.slice(0,4)})`).join('\n'))}">➜ ${r.t.itemsOut.length} mục chuyển T${r.t.itemsOut[0].ym.slice(5)}</span>`:''}${tagBd(r.t)}${grpBd(r.t,e.id)}<span class="tt">${esc(r.t.title)}</span>${grp&&w&&r.sc.state!=='moved'&&!kpiHas(kc,r.t.kpi)?`<span class="kpw">${kpiSel(kc,'',`data-kpi aria-label="Chỉ tiêu KPI cho việc ${r.i+1}"`)}<button type="button" class="btn sm" data-act="kpi-set" data-e="${e.id}" data-y="${y}" data-mm="${mm}" data-id="${r.t.id}" disabled aria-label="Gắn chỉ tiêu KPI cho việc ${r.i+1}">Gắn</button></span>`:''}`,x:r=>r.t.title,
       hf:h=>h.lv==='none'?`<span class="tt">Chưa phân loại</span><small>${w?'Chọn chỉ tiêu KPI cho từng việc ở ô bên dưới.':'Các việc chưa được gắn chỉ tiêu KPI.'}</small>`:kpiTtl(h.lv==='line'?h.row.text:h.text,h.lv==='line'?'▸ ':'',h.row&&h.row.rule),
       hx:h=>h.lv==='none'?'Chưa phân loại':h.lv==='line'?h.row.text:h.text},
     flat?{h:'Mục Work B',c:'kric',f:r=>{const k=kpiRows(kc).find(z=>z.id===r.t.kpi);if(k)return `<span class="kri-l${k.src!=='res'?' on':''}" title="${esc(k.text)}">${esc(wbCode(kc,k.id)+' '+kpiLabel(k.text))}</span>${k.src!=='res'?'':'<small class="muted">mục này không tính từ việc</small>'}`;
@@ -568,13 +568,15 @@ function itemsBlk(t,y,mm,o){const it=itemsOf(t);window._siO=o;
   return `<div class="f full ibox" id="kt-items" data-ym="${y}-${mm}" data-edit="${o.edit?1:''}" data-grp="${o.grp?1:''}"><div class="ih"><span>Các mục chi tiết của việc này <small class="muted">(tuỳ chọn – vẫn là 1 việc, danh sách chỉ hiện nội dung chính)</small></span><b class="si-p"></b></div>
   <table class="parts si" ${it.length?'':'hidden'}><thead><tr><th class="c" style="width:36px">#</th><th>Mục</th><th style="width:150px">Deadline</th>${o.edit?'<th class="c" style="width:64px">Đã xong</th><th style="width:150px">Ngày hoàn thành</th>':''}<th style="width:130px">Tình trạng</th><th style="width:30px"></th></tr></thead>
   <tbody>${it.map((x,i)=>itemRow(i+1,x,o)).join('')}</tbody></table>
+  ${(t.itemsOut||[]).length?`<div class="si-out">➜ Đã chuyển sang tháng sau: ${t.itemsOut.map(x=>`<b>${esc(x.n)}</b> (T${x.ym.slice(5)}/${x.ym.slice(0,4)}${x.d?', deadline '+fmtDate(x.d):''})`).join(' · ')}</div>`:''}
   <button type="button" class="addm" data-act="si-add">＋ Thêm mục</button>
-  <small class="muted si-h" ${it.length?'':'hidden'}>Mỗi mục có deadline / ngày hoàn thành riêng, nằm trong Deadline của việc lớn. Điểm KPI tính theo <b>Deadline và Ngày hoàn thành của việc lớn</b> (nhập ở dưới); tình trạng từng mục để theo dõi.</small></div>`}
+  <small class="muted si-h" ${it.length?'':'hidden'}>Mỗi mục có deadline / ngày hoàn thành riêng, nằm trong Deadline của việc lớn (mục dời deadline quá ngày đó thì việc lớn tự dời theo). Điểm KPI tính theo <b>Deadline và Ngày hoàn thành của việc lớn</b> (nhập ở dưới); tình trạng từng mục để theo dõi.${o.grp?'':' Mục chưa xong không kịp: dời deadline mục sang tháng sau → lưu xong mục đó chuyển sang việc cùng tiêu đề ở tháng sau ("Chuyển từ T…"), thêm mục mới được ở đó.'}</small></div>`}
 function siSync(){const box=$('#kt-items');if(!box)return;const rows=$$('#kt-items tbody tr'),ed=!!box.dataset.edit,dl=($('#mf [name=deadline]')||{}).value||'';
   box.querySelector('table').hidden=box.querySelector('.si-h').hidden=!rows.length;let k=0;
   rows.forEach((r,i)=>{r.cells[0].firstChild.textContent=i+1;const d=r.querySelector('[name^=si_d_]').value,c=r.querySelector('[data-sc]'),dt=r.querySelector('[data-sd]'),done=c&&c.checked?(dt&&dt.value)||todayStr():null;
     r.classList.toggle('done',!!done);if(done)k++;const m=r.querySelector('.si-m');
-    if(d&&dl&&d>dl){m.innerHTML='<span class="st late" title="Deadline mục phải nằm trong Deadline của việc lớn">Quá deadline việc lớn</span>';return}
+    const ym=box.dataset.ym;if(!done&&d&&!box.dataset.grp&&d.slice(0,7)>ym){m.innerHTML=`<span class="st mv" title="Lưu xong mục này chuyển sang việc cùng tiêu đề ở tháng ${d.slice(5,7)}/${d.slice(0,4)}">Dời deadline ➜ T${d.slice(5,7)}/${d.slice(0,4)}</span>`;return}
+    if(d&&dl&&d>dl){m.innerHTML='<span class="st mv" title="Lưu xong Deadline của việc lớn tự dời theo mục này">Dời deadline</span>';return}
     const st=itemSt({d,done});m.innerHTML=`<span class="st ${st.c}">${st.l}</span>`});
   box.querySelector('.si-p').textContent=rows.length&&ed?`${k}/${rows.length} mục xong`:''}
 ACT['si-add']=()=>{const tb=$('#kt-items tbody');if(!tb)return;const n=Math.max(0,...$$('#kt-items tbody input[name^=si_n_]').map(i=>+i.name.slice(5)))+1;tb.insertAdjacentHTML('beforeend',itemRow(n,{},window._siO||{}));siSync();tb.lastElementChild.querySelector('input[name^=si_n_]').focus()};
@@ -657,16 +659,19 @@ function ktSave(form){
     if(!mg&&mgrT&&o&&o.dm)it.d=o.d||null;return it});
   if(!mg&&mgrT)old.filter(o=>o.dm&&!seen.has(o.id)).forEach(o=>items.push({...o}));
   /* từ T12/2026: việc lớn có Deadline / Ngày hoàn thành riêng (tính điểm); mục chỉ để theo dõi, deadline mục nằm trong deadline việc lớn */
-  const spl={keep:items,later:{}};
-  const over=d.deadline&&items.find(x=>x.d&&x.d>d.deadline);
-  if(over)return fail(`Deadline mục "${over.n}" (${fmtDate(over.d)}) phải nằm trong Deadline của việc lớn (${fmtDate(d.deadline)}).`);
+  /* mục chưa xong dời deadline sang tháng sau → chuyển sang việc cùng tiêu đề ở tháng đó ("Chuyển từ T…"); việc làm chung không tách */
+  const spl=g0?{keep:items,later:{}}:itemsSplit(items,y,mm);
+  const over=d.deadline&&spl.keep.find(x=>x.d&&x.d>d.deadline);
+  if(over){   /* mục dời deadline (trong tháng) quá deadline việc lớn → việc lớn dời theo; việc quản lý giao thì nhân viên không tự dời được */
+    if(!mg&&byMgr(cur)&&!dSelf)return fail(`Mục "${over.n}" dời deadline sang ${fmtDate(over.d)}, quá Deadline việc lớn (${fmtDate(d.deadline)}) do quản lý đặt – cần quản lý dời deadline.`);
+    d.deadline=spl.keep.map(x=>x.d).filter(Boolean).sort().pop()}
   /* Khung 2: chỉ tiêu KPI bắt buộc với việc mới và khi nhân viên lưu; để trống thì giữ nguyên chỉ tiêu đang gắn (không xoá id cũ) */
   const kc=!assign&&!byMgr(cur)&&isV2(`${y}-${mm}`)?kpiOf(e,y):null;
   if(!kpiHas(kc,d.kpi))d.kpi='';
   if(kpiRows(kc).length&&!d.kpi&&(!mg||!id))return fail('Chọn mục Work B cho việc này.');
   if(!(cur&&d.weight===+cur.weight)&&!wOk(d.weight))return fail(`Trọng số là số nguyên từ ${W_MIN} đến ${W_MAX}.`);
   if(mg&&apOf(d)==='ok'&&!(d.deadline&&d.submitted))return fail('Việc chưa có Deadline và Ngày hoàn thành nên chưa có điểm để Duyệt.');
-  let tid=id,added=0,addedIds=[],gRef=null;let moved=[];const prevAp=cur?apOf(cur):'',prevMc=mcOf(cur)?mcOf(cur).text:'';
+  let tid=id,added=0,addedIds=[],gRef=null;let moved=[],itMv=false;const prevAp=cur?apOf(cur):'',prevMc=mcOf(cur)?mcOf(cur).text:'';
   const ok=transact(()=>{
     const fill=t=>{Object.assign(t,{title:d.title,weight:d.weight,deadline:d.deadline,submitted:d.submitted,note:d.note});delete t.bonusManual;if(d.kpi)t.kpi=d.kpi;
       if(spl.keep.length)t.items=spl.keep.map(x=>({...x}));else delete t.items;
@@ -694,7 +699,8 @@ function ktSave(form){
       const sh=sheetOf(e,y,true),list=sh.months[mm].tasks;let t=id?by(list,id):null;
       if(!t){t={id:uid('t')};list.push(t);tid=t.id}
       fill(t);
-      Object.entries(spl.later).forEach(([k,its])=>{itCont(e,t,+y,mm,k,its);moved.push(`T${k.slice(5)}/${k.slice(0,4)}`)});if(dSelf){if(t.deadline)t.dlSelf=true;else delete t.dlSelf}else if(mg&&cur&&(cur.deadline||null)!==(d.deadline||null))delete t.dlSelf;   /* quản lý đặt lại deadline: khoá với nhân viên */
+      Object.entries(spl.later).forEach(([k,its])=>{itCont(e,t,+y,mm,k,its);itMv=true;moved.push(`T${k.slice(5)}/${k.slice(0,4)}`);
+        t.itemsOut=[...(t.itemsOut||[]).filter(z=>!its.some(x=>x.id===z.id)),...its.map(x=>({id:x.id,n:x.n,d:x.d,ym:k}))]});if(dSelf){if(t.deadline)t.dlSelf=true;else delete t.dlSelf}else if(mg&&cur&&(cur.deadline||null)!==(d.deadline||null))delete t.dlSelf;   /* quản lý đặt lại deadline: khoá với nhân viên */
       let g=grpOfT(t);
       if(g){g.title=t.title;if(!t.carriedFrom)g.deadline=t.deadline||null;if(items.length||g.items)g.items=itemsOf(t).map(x=>({...x}));if(g.items&&!g.items.length)delete g.items;
         const wasSp=grpSplit(g);   /* nhóm cũ mới được chia việc: phần của mỗi người lấy ngày hoàn thành chung đang có */
@@ -731,7 +737,7 @@ function ktSave(form){
   if(!ok)moved=[];
   if(ok&&!assign){const list=((sheetOf(e,y)||{months:{}}).months[mm]||{tasks:[]}).tasks;
     [tid].forEach(x=>{const t=by(list,x),to=dlTarget(t,y,mm);if(to&&moveTasks(e,y,mm,[x],null,to))moved.push(`T${to.mm}/${to.year}`)})}
-  return ok?{e,y,mm,id:tid,n:targets.length,added,items:0,moved}:null;
+  return ok?{e,y,mm,id:tid,n:targets.length,added,items:0,moved,itMv}:null;
 }
 /* thông báo cho nhân viên khi quản lý Duyệt / Re-check một việc */
 function apNotify(e,y,mm,t,val,comment){
@@ -740,7 +746,7 @@ function apNotify(e,y,mm,t,val,comment){
 }
 SUB['kt-save']=form=>{const id=form.dataset.id,assign=!!form.dataset.assign,mg=can('manage'),r=ktSave(form);if(!r)return;
   done(assign?(r.items?`Đã giao ${r.items} việc${r.n>1?` làm chung cho ${r.n} nhân viên`:` cho ${empName(r.e)}`} · T${r.mm}/${r.y}`:r.n>1?`Đã giao việc làm chung cho ${r.n} nhân viên · T${r.mm}/${r.y}`:`Đã giao việc cho ${empName(r.e)} · T${r.mm}/${r.y}`)+(r.moved&&r.moved.length?` · ${r.moved.length} việc deadline sang tháng sau đã chuyển qua ${[...new Set(r.moved)].join(', ')}`:'')
-    :(id?'Đã lưu việc':r.items?`Đã thêm ${r.items} việc`:'Đã thêm việc')+(r.moved&&r.moved.length?` · ${r.moved.length>1?r.moved.length+' việc ':''}deadline sang tháng sau nên đã tự chuyển qua ${[...new Set(r.moved)].join(', ')}`:'')+(r.added?(mg?` · đã thêm ${r.added} người làm chung`:` · đã gửi lời mời cho ${r.added} người`):''))};
+    :(id?'Đã lưu việc':r.items?`Đã thêm ${r.items} việc`:'Đã thêm việc')+(r.moved&&r.moved.length?` · ${r.moved.length>1?r.moved.length+' việc ':''}${r.itMv?'mục chưa xong có deadline sang tháng sau đã chuyển qua ':'deadline sang tháng sau nên đã tự chuyển qua '}${[...new Set(r.moved)].join(', ')}`:'')+(r.added?(mg?` · đã thêm ${r.added} người làm chung`:` · đã gửi lời mời cho ${r.added} người`):''))};
 /* Lời mời làm chung: người được mời tự bấm Nhận (bản việc vào bảng KPI của mình) hoặc Từ chối */
 const myInvites=eid=>(db.groups||[]).filter(g=>(g.invited||[]).includes(eid));
 ACT['grp-accept']=el=>{
