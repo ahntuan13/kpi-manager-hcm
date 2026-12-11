@@ -1,9 +1,6 @@
-/* 41-ppe-iso.js – Xuất phiếu cấp phát ra Excel theo đúng biểu mẫu ISO AZ-PG-440-A05 (Sổ cấp phát PPE):
-     A4 ngang, header có logo trái / logo chứng nhận phải (lặp lại mỗi trang), footer có mã biểu mẫu + số trang,
-     dòng cam kết ký nhận song ngữ dưới bảng.
-     Sheet "PPE"       – PPE ALLOCATION BOOK: No · Receiver Name · Staff code · Helmet · Safety Belt · Safety Shoes (SL, size) · Ear Plug · Safety Glass · 3 cột trống / vật tư PPE khác · Date · Sign
-     Sheet "Đồng phục" – PPE ALLOCATION:      No · Receiver Name · Staff code · Áo · Size · Quần · Size · (Giày · Size) · Date · Sign
-   Phiếu có cả PPE và đồng phục → một file 2 sheet. Dùng ExcelJS (định dạng) + JSZip (gắn logo vào header của Excel), tải khi bấm xuất. */
+/* 41-ppe-iso.js – Xuất phiếu cấp phát / thu hồi ra Excel theo mẫu ISO mới (sheet "Form" của BR-03-F19 Uniform control 2026.0):
+     SỔ THEO DÕI CẤP PHÁT (THU HỒI) PPE – một bảng chung đồng phục + PPE, cột A..W giữ nguyên file gốc; số lượng kèm size "2 (M)";
+     A4 ngang vừa 1 trang ngang; header logo trái / phải, footer mã biểu mẫu + số trang. ExcelJS + JSZip (gắn logo vào header). */
 'use strict';
 (self.__mods=self.__mods||[]).push('41-ppe-iso');
 
@@ -12,57 +9,68 @@ const ISO_NOTE_EN='Receiver must sign after receiving exact equipment, quantity 
 const ISO_NOTE_VI='Người được cấp phát ký nhận sau khi nhận đúng chủng loại, đủ số lượng và được hướng dẫn sử dụng, bảo quản. Ký nhận tương đương với cam kết sử và bảo quản đúng theo hướng dẫn.';
 const ISO_LIBS=['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
 const ISO_LOGO={l:'assets/iso/logo-left.png',r:'assets/iso/logo-right.png'};
+const ISO_FORM_LOGO={l:'assets/iso/form-left.png',r:'assets/iso/form-right.png'};   /* logo header lấy từ BR-03-F19 (LH 132×43.8pt, RH 98.4×30pt) */
 const isoLoad=async()=>{if(!window.ExcelJS)await loadScript(ISO_LIBS[0]);if(!window.JSZip)await loadScript(ISO_LIBS[1])};
 const isoImg=async u=>{try{const r=await fetch(u);return r.ok?new Uint8Array(await r.arrayBuffer()):null}catch(e){return null}};
-const BLUE='FF2F75B5',THIN={style:'thin',color:{argb:'FF000000'}},BOX={top:THIN,left:THIN,bottom:THIN,right:THIN};
+const THIN={style:'thin',color:{argb:'FF000000'}},BOX={top:THIN,left:THIN,bottom:THIN,right:THIN};
 
-/* các cột vật tư của từng mẫu: [{h, w, k:id, sz:true|false}] – sz = cột size đi kèm */
-function isoCols(s,grp){const used=new Set(slipLines(s).flatMap(l=>Object.keys(l.q).filter(id=>+l.q[id].n>0)));
-  const it=id=>pItem(id)||{};
-  if(grp==='ppe'){const fixed=[['pi_helm','Helmet',8.5],['pi_harn','Safety Belt',9],['pi_shoe','Safety Shoes',6.2,true],['pi_ear','Ear Plug',8.2],['pi_glass','Safety Glass',7.6]];
-    const cols=[];fixed.forEach(([id,h,w,sz])=>{cols.push({h,w,k:id,sz:false});if(sz)cols.push({h:'',w:6.5,k:id,sz:true,sub:true})});
-    const extra=pItems('ppe',true).filter(i=>used.has(i.id)&&!fixed.some(f=>f[0]===i.id));
-    extra.forEach(i=>cols.push({h:it(i.id).en||i.name,w:7,k:i.id,sz:false,mix:splitSz(i.sizes).length>0}));
-    for(let n=extra.length;n<3;n++)cols.push({h:'',w:5.5,k:'',sz:false});
-    return cols}
-  const cols=[{h:'Áo',w:10.6,k:'pi_uni'},{h:'Size',w:11,k:'pi_uni',sz:true},{h:'Quần',w:9.3,k:'pi_pant'},{h:'Size',w:8.4,k:'pi_pant',sz:true}];
-  pItems('uni',true).filter(i=>used.has(i.id)&&!['pi_uni','pi_pant'].includes(i.id)).forEach(i=>{cols.push({h:it(i.id).en||i.name,w:9,k:i.id});if(splitSz(i.sizes).length)cols.push({h:'Size',w:8,k:i.id,sz:true})});
-  return cols}
-function isoSheet(wb,s,grp){
-  const ppe=grp==='ppe',ws=wb.addWorksheet(ppe?'PPE':'Đồng phục',{views:[{showGridLines:false}]});
-  const cols=isoCols(s,grp),p=pProj(s.proj),font=ppe?{name:'Tahoma',size:10}:{name:'Times New Roman',size:13};
-  const widths=ppe?[5.9,23,11,...cols.map(c=>c.w),10,20]:[6.8,30,13.5,...cols.map(c=>c.w),11.7,26.5];
-  ws.columns=widths.map(w=>({width:w}));
-  const N=widths.length,L=n=>ws.getColumn(n).letter;
-  /* tiêu đề + dự án, gạch xanh như bản Word */
-  const proj=[p?(p.code||p.name):'',s.dept&&!p?s.dept:''].filter(Boolean).join(' ');
-  const line2=ppe?`Project/Department ;${proj}${p&&p.pic?' ;'+p.pic:''}${s.job?' ;Job No.: '+s.job:''}`:`Project/Department: ${proj}${s.job?'   Job No.: '+s.job:''}`;
-  ws.getRow(1).height=6;
-  const t=ws.getCell(`C2`);t.value=s.kind==='ret'?(ppe?'PPE RETURN BOOK':'PPE RETURN'):ppe?'PPE ALLOCATION BOOK':'PPE ALLOCATION';t.font={name:'Tahoma',size:10};
-  const d=ws.getCell(`C3`);d.value=line2;d.font={name:'Tahoma',size:10};
-  for(let c=3;c<=N-1;c++){const top=ws.getCell(2,c),bot=ws.getCell(3,c);if(!ppe)top.border={top:{style:'thin',color:{argb:BLUE}}};bot.border={bottom:{style:'thin',color:{argb:BLUE}}}}
-  ws.getRow(2).height=18;ws.getRow(3).height=18;ws.getRow(4).height=14;
-  /* bảng */
-  const H=5,hr=ws.getRow(H);hr.height=ppe?40:18;
-  const head=['No','Receiver Name','Staff code',...cols.map(c=>c.h),'Date','Sign'];
-  head.forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.font=ppe?{name:'Tahoma',size:10}:font;c.border=BOX;c.alignment=ppe?{vertical:'middle',horizontal:i===1||i>=head.length-2?'center':'left',wrapText:true}:{vertical:'top',horizontal:'left'}});
-  cols.forEach((c,i)=>{if(c.sub){ws.mergeCells(H,3+i,H,4+i)}});   /* Safety Shoes trùm 2 cột: SL + size */
-  const ls=slipLines(s),rows=Math.max(15,ls.length);
-  for(let r=0;r<rows;r++){const l=ls[r],row=ws.getRow(H+1+r);row.height=ppe?(r===0?26:18):18;
-    const vals=[l?r+1:'',l?l.name:'',l?(l.code||''):'',...cols.map(c=>{if(!l||!c.k)return '';const v=l.q[c.k];if(!v||!(+v.n>0))return '';if(c.sz)return v.sz||'';return c.mix&&v.sz?`${+v.n} (${v.sz})`:+v.n}),'',''];   /* cột Date để trống: người nhận / người trả ghi tay khi ký */
-    vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font=font;c.border=BOX;c.alignment={vertical:ppe?'bottom':'top',horizontal:i===0||(ppe&&i>2&&i<vals.length-2)?'center':'left'}})}
-  /* cam kết ký nhận song ngữ */
-  const nr=H+rows+2;ws.mergeCells(nr,1,nr,N);ws.mergeCells(nr+1,1,nr+1,N);
-  const a=ws.getCell(nr,1);a.value=ISO_NOTE_EN;a.font={name:'Tahoma',size:9,bold:true,italic:true};a.alignment={wrapText:true,vertical:'top'};ws.getRow(nr).height=26;
-  const b=ws.getCell(nr+1,1);b.value=ISO_NOTE_VI;b.font={name:'Tahoma',size:9,italic:true};b.alignment={wrapText:true,vertical:'top'};ws.getRow(nr+1).height=26;
-  /* trang in: A4 ngang, vừa 1 trang ngang, lặp tiêu đề bảng; header logo (gắn sau bằng JSZip), footer mã biểu mẫu + số trang */
-  ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,printArea:`A1:${L(N)}${nr+1}`,printTitlesRow:`${H}:${H}`,
-    margins:{left:0.5,right:0.5,top:0.95,bottom:0.75,header:0.3,footer:0.3}};
-  ws.headerFooter={oddHeader:'&L&G&R&G',oddFooter:`&L&"Tahoma,Regular"&9${ISO_CODE}&R&"Tahoma,Regular"&9Page: &P / &N`};
+/* Mẫu "Form" trong BR-03-F19 Uniform control 2026.0: SỔ THEO DÕI CẤP PHÁT PPE – một bảng chung đồng phục + PPE (A..W), giữ nguyên định dạng file gốc */
+const ISO_FIX=[['pi_uni','Shirts/Áo so mi'],['pi_pant','Trousers/Quần âu'],['pi_jack','Zackets/Áo khoác'],['','Zackets/Áo đông'],['pi_helm','Safety Helmet/Mũ'],['pi_harn','Safety Belt/Dây AT'],['pi_shoe','Safety Shoes/Giầy'],['pi_glass','Safety Glasses/Kính'],['pi_ear','Ear Plugs/Nút tai']];
+const ISO_W=[5.6,31.3,15.6,14.4,18.3,12.3,13.3,12.6,9.15,9.15,9.15,9.15,9.15,9.15,12.6,9.15,9.15,9.15,9.15,9.15,9.15,18.7,16.6,4.6];
+const TNR=(sz,o={})=>({name:'Times New Roman',size:sz,...o});
+const HAIR={style:'hair'},MED={style:'medium'};
+function isoForm(wb,s){
+  const ws=wb.addWorksheet('Form',{views:[{showGridLines:false,zoomScale:90}]});
+  ws.properties.defaultColWidth=9.15;ws.columns=ISO_W.map(w=>({width:w}));ws.getColumn(15).hidden=true;
+  const ls=slipLines(s),used=new Set(ls.flatMap(l=>Object.keys(l.q).filter(id=>+l.q[id].n>0)));
+  /* vật tư ngoài 9 cột cố định → các cột trống P..U (O ẩn như file gốc) */
+  const extra=[...used].filter(id=>!ISO_FIX.some(f=>f[0]===id)).map(id=>[id,(()=>{const i=pItem(id)||{};return [i.en,i.name].filter(Boolean).join('/')})()]).slice(0,6);
+  const cols=[...ISO_FIX,['',''],...extra];while(cols.length<16)cols.push(['','']);
+  const p=pProj(s.proj),ret=s.kind==='ret';
+  const yr=String(s.date||todayStr()).slice(0,4);
+  ws.getCell('A2').value=ret?'SỔ THEO DÕI THU HỒI PPE':'SỔ THEO DÕI CẤP PHÁT PPE';ws.getCell('A2').font=TNR(11,{bold:true});
+  ws.getCell('C2').value=+yr;ws.getCell('C2').font=TNR(11,{bold:true});
+  ws.getCell('A3').value=`Project/Department: ${[p?(p.code||p.name):'',s.dept||''].filter(Boolean).join(' – ')}`;ws.getCell('A3').font=TNR(11);
+  ws.getCell('A4').value='Date:';ws.getCell('A4').font=TNR(11);
+  const b4=ws.getCell('B4');b4.numFmt='[$-409]dd\\-mmm\\-yy;@';b4.font=TNR(11);b4.alignment={horizontal:'center'};   /* ngày để trống – ghi tay */
+  const v4=ws.getCell('V4');v4.value=s.no||'';v4.font=TNR(10,{bold:true,color:{argb:'FFFF0000'}});v4.alignment={horizontal:'center'};
+  [2,3].forEach(r=>ws.getRow(r).height=19.5);ws.getRow(4).height=24.75;ws.getRow(5).height=51.75;
+  /* tiêu đề bảng */
+  const head=['No','Receiver Name','Staff Code','Date','Group/Job/Project',...cols.map(c=>c[1]),'Sign and full name','Allocation JOB '];
+  const HF={type:'pattern',pattern:'solid',fgColor:{theme:0,tint:-0.1499984740745262}};
+  head.forEach((h,i)=>{const c=ws.getCell(5,i+1);c.value=h||null;c.font=TNR(9,{bold:true,color:{argb:'FF000000'}});c.fill=HF;c.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+    c.border={left:i===0?MED:THIN,right:i===22?MED:THIN,top:MED,bottom:THIN}});
+  if(4+cols.length+3!==23)throw new Error('iso cols');
+  /* dòng người nhận */
+  const n=Math.max(1,ls.length);
+  for(let r=0;r<n;r++){const l=ls[r],R=6+r;ws.getRow(R).height=48;
+    const vals=[r+1,l?l.name:'',l?(l.code||''):'',null,l?(l.dept||''):'',...cols.map(([id])=>{if(!l||!id)return null;const v=l.q[id];return v&&+v.n>0?(v.sz?`${+v.n} (${v.sz})`:+v.n):null}),null,s.job||''];
+    vals.forEach((v,i)=>{const c=ws.getCell(R,i+1);c.value=v===''?null:v;c.font=TNR(14,{color:{argb:'FF000000'},bold:i>=14&&i<=20||i===22});
+      c.alignment={horizontal:i===1?'left':'center',vertical:'middle',wrapText:true};if(i===2||i===3)c.numFmt='[$-409]d\\-mmm\\-yy;@';
+      c.border={left:i===0?MED:THIN,right:i===22?MED:THIN,bottom:HAIR,...(r?{top:HAIR}:{})}})}
+  /* dòng xám đóng bảng */
+  const G=6+n;ws.getRow(G).height=30.75;
+  for(let i=1;i<=23;i++){const c=ws.getCell(G,i);c.fill={type:'pattern',pattern:'solid',fgColor:{theme:0,tint:-0.249977111117893},bgColor:{argb:'FFC0C0C0'}};c.font=TNR(14);
+    c.border={left:THIN,right:i===23?MED:THIN,top:HAIR,bottom:MED};if(i>=6&&i<=14)c.alignment={horizontal:'center'}}
+  /* bồi thường PPE mất + cam kết ký nhận (giữ nguyên nội dung file gốc) */
+  const B=G+2;ws.getRow(B).height=24.75;ws.getRow(B+1).height=30.75;ws.getRow(B+2).height=44.25;[3,4,5,6,7,8,9].forEach(k=>ws.getRow(B+k).height=k<5?27.75:24.75);
+  const t1=ws.getCell(B,2);t1.value='PPE lost due to user error or not returned when allocated instead will responsible for payment of compensation as follows:';t1.font=TNR(11,{bold:true,italic:true,underline:true});t1.alignment={vertical:'middle'};
+  ws.mergeCells(B+1,2,B+1,6);const t2=ws.getCell(B+1,2);t2.value='PPE bị mất do lỗi của người dùng hoặc không trả lại khi được cấp phát thay thế thì sẽ chịu trách nhiệm thanh toán chi phí bồi thường sau:';t2.font=TNR(11,{bold:true,italic:true,underline:true});t2.alignment={horizontal:'left',vertical:'middle',wrapText:true};
+  for(let c=2;c<=6;c++)ws.getCell(B+1,c).border={bottom:THIN};
+  const tbl=[['Time from allocation to loss\nThời gian từ khi cấp phát đến khi mất','Less than 6 m\nDưới 6 tháng','6-12 m\nTừ 6 -12 tháng','More than 12 m\nTrên 12 tháng'],
+    ['Helmet (Mũ cứng)',1,0.5,0.3],['Safety body belt or harness\n(Đai lưng an toàn)',1,0.3,'Không áp dụng'],['Safety shoes (Giày an toàn)',0.3,0.3,'Không áp dụng']];
+  tbl.forEach((row,k)=>{const R=B+2+k;ws.mergeCells(R,2,R,3);
+    row.forEach((v,j)=>{const c=ws.getCell(R,j?j+3:2);c.value=v;c.font=TNR(11);c.alignment={horizontal:j||!k?'center':'left',vertical:'middle',wrapText:!(k===3&&j&&j<3)};if(typeof v==='number')c.numFmt='0%';
+      const top=k===0?THIN:k===1?(j?undefined:THIN):HAIR,bot=k===0?THIN:k===3?THIN:HAIR;c.border={left:THIN,right:THIN,...(top?{top}:{}),bottom:bot}});
+    const c3=ws.getCell(R,3);c3.border={right:THIN,...(k===0?{top:THIN,bottom:THIN}:{top:k===1?THIN:HAIR,bottom:k===3?THIN:HAIR})}});
+  const N=B+6;ws.mergeCells(N,2,N+3,24);const nt=ws.getCell(N,2);nt.value=ISO_NOTE_EN+'\n'+ISO_NOTE_VI;nt.font={name:'Tahoma',size:10,bold:true,italic:true};nt.alignment={horizontal:'left',vertical:'middle',wrapText:true};
+  /* trang in như file gốc: ngang, căn giữa, lề 0, footer mã biểu mẫu + số trang */
+  ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,printArea:`A1:X${N+3}`,margins:{left:0,right:0,top:0.595138888888889,bottom:0,header:0,footer:0}};
+  ws.headerFooter={oddHeader:'&L&G&R&G',oddFooter:`&L${ISO_CODE}&R&P`};
   return ws;
 }
 /* gắn 2 logo vào header của mọi sheet (Excel dùng VML cho ảnh trong header/footer) */
-async function isoHeaderLogos(buf,nSheets,imgL,imgR){
+async function isoHeaderLogos(buf,nSheets,imgL,imgR,sz=[104,34,104,25.5]){
   if(!imgL&&!imgR)return buf;
   const z=await JSZip.loadAsync(buf);
   z.file('xl/media/hf_logo_l.png',imgL||imgR);z.file('xl/media/hf_logo_r.png',imgR||imgL);
@@ -72,7 +80,7 @@ async function isoHeaderLogos(buf,nSheets,imgL,imgR){
   z.file('[Content_Types].xml',ct);
   const shape=(id,n,rid,w,h)=>`<v:shape id="${id}" o:spid="_x0000_s${1024+n}" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:${w}pt;height:${h}pt;z-index:${n}"><v:imagedata o:relid="${rid}" o:title="${id}"/><o:lock v:ext="edit" rotation="t"/></v:shape>`;
   for(let i=1;i<=nSheets;i++){
-    const vml=`<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${i}"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>${shape('LH',1,'rId1',104,34)}${shape('RH',2,'rId2',104,25.5)}</xml>`;
+    const vml=`<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${i}"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>${shape('LH',1,'rId1',sz[0],sz[1])}${shape('RH',2,'rId2',sz[2],sz[3])}</xml>`;
     z.file(`xl/drawings/vmlDrawingHF${i}.vml`,vml);
     z.file(`xl/drawings/_rels/vmlDrawingHF${i}.vml.rels`,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/hf_logo_l.png"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/hf_logo_r.png"/></Relationships>`);
     const rp=`xl/worksheets/_rels/sheet${i}.xml.rels`,rf=z.file(rp);
@@ -84,14 +92,13 @@ async function isoHeaderLogos(buf,nSheets,imgL,imgR){
     x=m?x.replace(m[0],tag+m[0]):x.replace('</worksheet>',tag+'</worksheet>');z.file(sp,x)}
   return z.generateAsync({type:'uint8array',compression:'DEFLATE'});
 }
-function isoGroups(s){const t=new Set(slipLines(s).flatMap(l=>Object.keys(l.q).filter(id=>+l.q[id].n>0).map(id=>pItem(id)?.type||'ppe')));return ['ppe','uni'].filter(g=>t.has(g))}
 async function isoBook(s){
   await isoLoad();
+  if(!slipLines(s).length)throw new Error('Phiếu chưa có vật tư nào.');
   const wb=new ExcelJS.Workbook();wb.creator=session?.name||'';wb.created=new Date();
-  const gs=isoGroups(s);if(!gs.length)throw new Error('Phiếu chưa có vật tư nào.');
-  gs.forEach(g=>isoSheet(wb,s,g));
-  const buf=await wb.xlsx.writeBuffer(),[l,r]=await Promise.all([isoImg(ISO_LOGO.l),isoImg(ISO_LOGO.r)]);
-  return isoHeaderLogos(buf,gs.length,l,r);
+  isoForm(wb,s);
+  const buf=await wb.xlsx.writeBuffer(),[l,r]=await Promise.all([isoImg(ISO_FORM_LOGO.l),isoImg(ISO_FORM_LOGO.r)]);
+  return isoHeaderLogos(buf,1,l,r,[132,43.8,98.4,30]);
 }
 ACT['ps-iso']=async el=>{const s=findSlip(el.dataset.id);if(!s)return;
   const b=el.closest('button');if(b)b.disabled=true;toast('Đang tạo file Excel theo mẫu ISO…');
