@@ -46,7 +46,7 @@ function isoForm(wb,s){
   /* dòng người nhận */
   const n=Math.max(1,ls.length);
   for(let r=0;r<n;r++){const l=ls[r],R=6+r;ws.getRow(R).height=48;
-    const vals=[r+1,l?l.name:'',l?(l.code||''):'',l?dt:null,l?(l.dept||''):'',...cols.map(([id])=>{if(!l)return null;const v=l.q[id];return v&&+v.n>0?(v.sz?`${+v.n} (${v.sz})`:+v.n):null}),null,s.job||''];
+    const vals=[r+1,l?l.name:'',l?(l.code||''):'',l?dt:null,l?slipGrp2(s,l):'',...cols.map(([id])=>{if(!l)return null;const v=l.q[id];return v&&+v.n>0?(v.sz?`${+v.n} (${v.sz})`:+v.n):null}),null,s.job||''];
     vals.forEach((v,i)=>{const c=ws.getCell(R,i+1);c.value=v===''?null:v;c.font=TNR(14,{color:{argb:'FF000000'},bold:i===NC-1});
       c.alignment={horizontal:i===1?'left':'center',vertical:'middle',wrapText:true};if(i===2||i===3)c.numFmt='[$-409]d\\-mmm\\-yy;@';
       c.border={left:i===0?MED:THIN,right:i===NC-1?MED:THIN,bottom:HAIR,...(r?{top:HAIR}:{})}})}
